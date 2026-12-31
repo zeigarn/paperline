@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.import_linter_cache/
+.coverage
+htmlcov/
+dist/
+
+# Node
+node_modules/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Local configuration and data
+.env
+!.env.example
+/var/
+
+# Editors
+.idea/
+.vscode/
+.DS_Store

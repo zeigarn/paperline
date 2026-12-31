@@ -1,0 +1,101 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "paperline"
+version = "0.1.0"
+description = "Durable document workflows: AI proposes, rules check, a person decides"
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+dependencies = [
+  "alembic>=1.20",
+  "fastapi>=0.170",
+  "httpx>=0.29",
+  "psycopg[binary]>=3.3",
+  "pwdlib[argon2]>=0.4",
+  "pydantic>=2.14",
+  "pydantic-settings>=2.8",
+  "pypdf>=7.4",
+  "python-multipart>=0.0.20",
+  "sqlalchemy>=2.1",
+  "uvicorn>=0.34",
+]
+
+[project.scripts]
+paperline = "paperline.cli:main"
+
+[dependency-groups]
+dev = [
+  "hypothesis>=6.179",
+  "httpx2>=2.18",
+  "import-linter>=2.18",
+  "mypy>=1.15",
+  "pytest>=8",
+  "pytest-cov>=6",
+  "pytest-xdist>=3.6",
+  "reportlab>=5.2",
+  "ruff>=0.11",
+  "trustme>=1.2",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/paperline"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["integration: needs a PostgreSQL server (PAPERLINE_TEST_DATABASE_URL)"]
+
+[tool.coverage.run]
+source = ["paperline"]
+branch = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "S", "DTZ", "T20", "PT"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]
+"migrations/**" = ["E501"]
+"src/paperline/cli.py" = ["T20"]
+"src/paperline/nodes/pdf_text.py" = ["T20"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", "fastapi.File"]
+
+[tool.mypy]
+strict = true
+packages = ["paperline"]
+mypy_path = "src"
+plugins = ["pydantic.mypy"]
+
+[tool.importlinter]
+root_package = "paperline"
+
+[[tool.importlinter.contracts]]
+name = "The domain does not know the rest of the application"
+type = "forbidden"
+source_modules = ["paperline.domain"]
+forbidden_modules = [
+  "paperline.engine", "paperline.nodes", "paperline.ai", "paperline.persistence",
+  "paperline.security", "paperline.api", "paperline.settings", "paperline.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "The engine, the nodes and the AI providers do not know the API"
+type = "forbidden"
+source_modules = [
+  "paperline.engine", "paperline.nodes", "paperline.ai", "paperline.persistence", "paperline.security",
+]
+forbidden_modules = ["paperline.api", "paperline.cli"]
+
+[[tool.importlinter.contracts]]
+name = "The AI providers do not know the engine or the database"
+type = "forbidden"
+source_modules = ["paperline.ai"]
+forbidden_modules = ["paperline.engine", "paperline.persistence", "paperline.nodes"]

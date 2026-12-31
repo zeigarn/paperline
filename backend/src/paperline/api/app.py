@@ -1,0 +1,46 @@
+"""Creates the FastAPI application."""
+
+from fastapi import APIRouter, FastAPI
+from fastapi.routing import APIRoute
+
+from paperline import __version__
+from paperline.api.errors import Problem, install_error_handlers
+from paperline.api.middleware import RequestMiddleware
+from paperline.api.routes import health
+from paperline.logs import configure_logging
+from paperline.persistence.database import SessionFactory, make_engine, make_session_factory
+from paperline.settings import Settings, get_settings
+
+
+def _operation_id(route: APIRoute) -> str:
+    return route.name
+
+
+def create_app(settings: Settings, session_factory: SessionFactory) -> FastAPI:
+    app = FastAPI(
+        title="Paperline API",
+        version=__version__,
+        description="Durable document workflows: AI proposes, rules check, a person decides.",
+        docs_url="/api/docs",
+        redoc_url=None,
+        openapi_url="/api/openapi.json",
+        generate_unique_id_function=_operation_id,
+        responses={"default": {"model": Problem, "description": "Any error"}},
+    )
+    app.state.settings = settings
+    app.state.session_factory = session_factory
+    app.add_middleware(RequestMiddleware, allowed_origins=settings.allowed_origins)
+    install_error_handlers(app)
+
+    api = APIRouter(prefix="/api/v1")
+    api.include_router(health.router)
+    app.include_router(api)
+    return app
+
+
+def create_default_app() -> FastAPI:
+    """Entry point for uvicorn: `uvicorn --factory paperline.api.app:create_default_app`."""
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    engine = make_engine(settings.database_url.get_secret_value())
+    return create_app(settings, make_session_factory(engine))

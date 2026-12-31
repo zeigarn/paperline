@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.webm binary
+*.woff2 binary
+backend/uv.lock linguist-generated=true
+frontend/package-lock.json linguist-generated=true
+frontend/src/api/schema.d.ts linguist-generated=true
+docs/openapi.json linguist-generated=true
