@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { RouterProvider, createMemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import type { Schemas } from '../src/api/client'
 import { App, makeQueryClient } from '../src/App'
@@ -60,9 +60,11 @@ export function open(path: string, routes: Routes) {
       : new Response(JSON.stringify(result), { headers: { 'content-type': 'application/json' } })
   })
   const view = render(
-    <MemoryRouter initialEntries={[path]}>
-      <App queries={makeQueryClient()} />
-    </MemoryRouter>,
+    <RouterProvider
+      router={createMemoryRouter([{ path: '*', element: <App queries={makeQueryClient()} /> }], {
+        initialEntries: [path],
+      })}
+    />,
   )
   return { ...view, user: userEvent.setup(), unknown }
 }

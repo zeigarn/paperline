@@ -1,16 +1,18 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
+import { createBrowserRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { App, makeQueryClient } from './App'
 import './styles.css'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('The page has no root element.')
 
+// The editor uses this kind of router to ask before unsaved changes are lost.
+const router = createBrowserRouter([{ path: '*', element: <App queries={makeQueryClient()} /> }])
+
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
-      <App queries={makeQueryClient()} />
-    </BrowserRouter>
+    <RouterProvider router={router} />
   </StrictMode>,
 )

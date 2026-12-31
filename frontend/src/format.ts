@@ -38,8 +38,11 @@ export function formatBytes(bytes: number): string {
 export const count = (number: number, one: string, many = `${one}s`) =>
   `${number.toLocaleString('en-GB')} ${number === 1 ? one : many}`
 
-/** "invoice_number" becomes "Invoice number". */
+/** "invoice_number" becomes "Invoice number", "vat_id" becomes "VAT ID". */
 export function humanise(key: string): string {
-  const text = key.replaceAll('_', ' ').trim()
+  const text = key
+    .replaceAll('_', ' ')
+    .replace(/\b(id|vat|iban|url|pdf)\b/gi, (word) => word.toUpperCase())
+    .trim()
   return text.charAt(0).toUpperCase() + text.slice(1)
 }

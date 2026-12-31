@@ -44,11 +44,20 @@ export function Shell() {
         Skip to the content
       </a>
       <Navigation name={me.data.display_name} roles={me.data.roles} />
-      <main id="content" className="min-w-0 px-4 pt-5 pb-16 md:px-9 md:pt-8">
+      <main id="content" className="min-w-0">
         <Suspense fallback={<Loading what="the page" />}>
           <Outlet />
         </Suspense>
       </main>
+    </div>
+  )
+}
+
+/** The space around every page except the editor, which uses the whole screen. */
+export function Page() {
+  return (
+    <div className="px-4 pt-5 pb-16 md:px-9 md:pt-8">
+      <Outlet />
     </div>
   )
 }

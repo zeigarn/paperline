@@ -106,6 +106,26 @@ export function useWorkflow(id: string) {
   })
 }
 
+/** The draft with its revision and the problems that prevent publishing. */
+export function useDraft(id: string) {
+  return useQuery({
+    queryKey: ['draft', id],
+    queryFn: () => send(client.GET('/api/v1/workflows/{workflow_id}/draft', byId(id))),
+    // The editor works on its own copy. A new one is only loaded when the editor opens.
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnReconnect: false,
+  })
+}
+
+export function useNodeTypes() {
+  return useQuery({
+    queryKey: ['node-types'],
+    queryFn: () => send(client.GET('/api/v1/node-types')),
+    staleTime: Infinity,
+  })
+}
+
 export function useVersions(id: string) {
   return useQuery({
     queryKey: ['workflow', id, 'versions'],

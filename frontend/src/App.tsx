@@ -1,9 +1,10 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { lazy } from 'react'
 import { Link, Route, Routes } from 'react-router'
 import { ApiError } from './api/client'
 import { ApprovalList } from './features/approvals/ApprovalList'
 import { ApprovalPage } from './features/approvals/ApprovalPage'
-import { Shell } from './features/auth/Shell'
+import { Page, Shell } from './features/auth/Shell'
 import { RecordList } from './features/records/RecordList'
 import { RunList } from './features/runs/RunList'
 import { RunPage } from './features/runs/RunPage'
@@ -11,6 +12,9 @@ import { WorkflowList } from './features/workflows/WorkflowList'
 import { WorkflowPage } from './features/workflows/WorkflowPage'
 import { PageHead } from './ui/kit'
 import { Notices } from './ui/notices'
+
+// The editor needs a large library, which nobody has to load for an approval.
+const EditorPage = lazy(() => import('./features/editor/EditorPage'))
 
 export function makeQueryClient(): QueryClient {
   // A session can end at any time. Asking again who is signed in then shows the login.
@@ -43,15 +47,18 @@ export function App({ queries }: { queries: QueryClient }) {
       <Notices>
         <Routes>
           <Route element={<Shell />}>
-            <Route index element={<RunList />} />
-            <Route path="approvals" element={<ApprovalList />} />
-            <Route path="approvals/:id" element={<ApprovalPage />} />
-            <Route path="runs" element={<RunList />} />
-            <Route path="runs/:id" element={<RunPage />} />
-            <Route path="workflows" element={<WorkflowList />} />
-            <Route path="workflows/:id" element={<WorkflowPage />} />
-            <Route path="records" element={<RecordList />} />
-            <Route path="*" element={<NotFound />} />
+            <Route path="workflows/:id/edit" element={<EditorPage />} />
+            <Route element={<Page />}>
+              <Route index element={<RunList />} />
+              <Route path="approvals" element={<ApprovalList />} />
+              <Route path="approvals/:id" element={<ApprovalPage />} />
+              <Route path="runs" element={<RunList />} />
+              <Route path="runs/:id" element={<RunPage />} />
+              <Route path="workflows" element={<WorkflowList />} />
+              <Route path="workflows/:id" element={<WorkflowPage />} />
+              <Route path="records" element={<RecordList />} />
+              <Route path="*" element={<NotFound />} />
+            </Route>
           </Route>
         </Routes>
       </Notices>
