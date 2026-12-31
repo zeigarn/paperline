@@ -17,6 +17,7 @@ from paperline.domain.validation import Issue, validate_graph
 from paperline.persistence.audit import audit
 from paperline.persistence.models import Run, User, Workflow, WorkflowVersion
 from paperline.security.permissions import Permission
+from paperline.templates import Template, load_templates
 
 router = APIRouter(tags=["workflows"])
 
@@ -153,6 +154,12 @@ def list_node_types(_: CurrentUser) -> list[NodeTypeOut]:
         )
         for kind in NODE_TYPES.values()
     ]
+
+
+@router.get("/workflow-templates")
+def list_templates(_: User = allow(Permission.WORKFLOW_EDIT)) -> list[Template]:
+    """Complete workflows to start from."""
+    return load_templates()
 
 
 @router.get("/workflows")

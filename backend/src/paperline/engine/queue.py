@@ -1,15 +1,17 @@
 """Taking work from the queue, keeping it, and finding work that was lost."""
 
 import random
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
 from datetime import timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
 
 from paperline.domain.planner import NodeStatus
 from paperline.domain.retry import Failure
-from paperline.engine.results import Completed, WaitForApproval
+from paperline.engine.results import AiCallLog, Completed, WaitForApproval
 from paperline.engine.transitions import (
     complete,
     fail_attempt,
@@ -19,7 +21,7 @@ from paperline.engine.transitions import (
     wait_for_approval,
 )
 from paperline.persistence.database import SessionFactory
-from paperline.persistence.models import NodeAttempt, NodeRun
+from paperline.persistence.models import AiCall, NodeAttempt, NodeRun
 
 WORKER_LOST = Failure("WORKER_LOST", "The worker stopped before the step was finished.", True)
 
@@ -102,6 +104,7 @@ def finish(
     claim: Claim,
     result: Completed | WaitForApproval | Failure,
     rng: random.Random,
+    ai_calls: Sequence[AiCallLog] = (),
 ) -> bool:
     """Stores the result if the claim is still valid. Returns False if it came too late.
 
@@ -116,6 +119,7 @@ def finish(
             data: dict[str, object] = {"attempt": claim.attempt}
             log(session, run.id, "late_result_discarded", node=node, level="warning", data=data)
             return False
+        _save_ai_calls(session, claim, ai_calls)
         match result:
             case Completed():
                 complete(session, run, node, result)
@@ -124,6 +128,21 @@ def finish(
             case Failure():
                 fail_attempt(session, run, node, result, rng)
         return True
+
+
+def _save_ai_calls(session: Session, claim: Claim, calls: Sequence[AiCallLog]) -> None:
+    if not calls:
+        return
+    attempt_id = session.scalars(
+        select(NodeAttempt.id).where(
+            NodeAttempt.node_run_id == claim.node_run_id,
+            NodeAttempt.attempt_number == claim.attempt,
+        )
+    ).one()
+    session.add_all(
+        AiCall(node_attempt_id=attempt_id, position=position, **asdict(call))
+        for position, call in enumerate(calls, start=1)
+    )
 
 
 def recover_lost(factory: SessionFactory, rng: random.Random) -> int:

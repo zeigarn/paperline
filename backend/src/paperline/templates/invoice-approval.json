@@ -1,0 +1,329 @@
+{
+  "name": "Invoice approval",
+  "description": "Reads a supplier invoice, checks the amounts and asks for approval before it is recorded.",
+  "graph": {
+    "schema_version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.document",
+        "name": "Invoice received",
+        "config": {},
+        "position": {
+          "x": 0,
+          "y": 120
+        }
+      },
+      {
+        "id": "read",
+        "type": "document.read",
+        "name": "Read the invoice",
+        "config": {},
+        "position": {
+          "x": 280,
+          "y": 120
+        }
+      },
+      {
+        "id": "extract",
+        "type": "ai.extract",
+        "name": "Extract invoice data",
+        "config": {
+          "source": {
+            "$ref": "nodes.read.output.text"
+          },
+          "instructions": "The supplier is the company that sends the invoice, not the customer.",
+          "fields": [
+            {
+              "key": "invoice_number",
+              "description": "Number of the invoice",
+              "type": "text"
+            },
+            {
+              "key": "supplier",
+              "description": "Name of the company that sends the invoice",
+              "type": "text"
+            },
+            {
+              "key": "vat_id",
+              "description": "VAT number of the supplier",
+              "type": "text"
+            },
+            {
+              "key": "issue_date",
+              "description": "Date of the invoice",
+              "type": "date"
+            },
+            {
+              "key": "due_date",
+              "description": "Date until which it has to be paid",
+              "type": "date"
+            },
+            {
+              "key": "currency",
+              "description": "Currency of the amounts",
+              "type": "choice",
+              "choices": [
+                "EUR",
+                "USD",
+                "GBP"
+              ]
+            },
+            {
+              "key": "net_amount",
+              "description": "Total before VAT",
+              "type": "decimal"
+            },
+            {
+              "key": "vat_amount",
+              "description": "Amount of VAT",
+              "type": "decimal"
+            },
+            {
+              "key": "total_amount",
+              "description": "Total to pay, including VAT",
+              "type": "decimal"
+            },
+            {
+              "key": "iban",
+              "description": "Bank account for the payment",
+              "type": "text"
+            }
+          ]
+        },
+        "position": {
+          "x": 560,
+          "y": 120
+        }
+      },
+      {
+        "id": "check",
+        "type": "validate",
+        "name": "Check the amounts",
+        "config": {
+          "rules": [
+            {
+              "kind": "appears_in_text",
+              "field": {
+                "$ref": "nodes.extract.output.invoice_number"
+              },
+              "text": {
+                "$ref": "nodes.read.output.text"
+              }
+            },
+            {
+              "kind": "required",
+              "field": {
+                "$ref": "nodes.extract.output.supplier"
+              }
+            },
+            {
+              "kind": "appears_in_text",
+              "field": {
+                "$ref": "nodes.extract.output.iban"
+              },
+              "text": {
+                "$ref": "nodes.read.output.text"
+              }
+            },
+            {
+              "kind": "decimal_range",
+              "field": {
+                "$ref": "nodes.extract.output.total_amount"
+              },
+              "minimum": "0.01"
+            },
+            {
+              "kind": "sum_equals",
+              "addends": [
+                {
+                  "$ref": "nodes.extract.output.net_amount"
+                },
+                {
+                  "$ref": "nodes.extract.output.vat_amount"
+                }
+              ],
+              "total": {
+                "$ref": "nodes.extract.output.total_amount"
+              }
+            },
+            {
+              "kind": "date_order",
+              "earlier": {
+                "$ref": "nodes.extract.output.issue_date"
+              },
+              "later": {
+                "$ref": "nodes.extract.output.due_date"
+              }
+            }
+          ]
+        },
+        "position": {
+          "x": 840,
+          "y": 120
+        }
+      },
+      {
+        "id": "approve",
+        "type": "approval",
+        "name": "Approve the invoice",
+        "config": {
+          "instructions": "Compare the values with the document, especially the bank account and the total.",
+          "fields": [
+            {
+              "key": "checks",
+              "label": "Result of the checks",
+              "value": {
+                "$ref": "nodes.check.output.summary"
+              }
+            },
+            {
+              "key": "supplier",
+              "label": "Supplier",
+              "value": {
+                "$ref": "nodes.extract.output.supplier"
+              }
+            },
+            {
+              "key": "vat_id",
+              "label": "VAT number",
+              "value": {
+                "$ref": "nodes.extract.output.vat_id"
+              }
+            },
+            {
+              "key": "invoice_number",
+              "label": "Invoice number",
+              "value": {
+                "$ref": "nodes.extract.output.invoice_number"
+              }
+            },
+            {
+              "key": "issue_date",
+              "label": "Invoice date",
+              "value": {
+                "$ref": "nodes.extract.output.issue_date"
+              }
+            },
+            {
+              "key": "due_date",
+              "label": "Due date",
+              "value": {
+                "$ref": "nodes.extract.output.due_date"
+              }
+            },
+            {
+              "key": "currency",
+              "label": "Currency",
+              "value": {
+                "$ref": "nodes.extract.output.currency"
+              }
+            },
+            {
+              "key": "net_amount",
+              "label": "Net",
+              "value": {
+                "$ref": "nodes.extract.output.net_amount"
+              }
+            },
+            {
+              "key": "vat_amount",
+              "label": "VAT",
+              "value": {
+                "$ref": "nodes.extract.output.vat_amount"
+              }
+            },
+            {
+              "key": "total_amount",
+              "label": "Total",
+              "value": {
+                "$ref": "nodes.extract.output.total_amount"
+              }
+            },
+            {
+              "key": "iban",
+              "label": "Bank account",
+              "value": {
+                "$ref": "nodes.extract.output.iban"
+              }
+            }
+          ]
+        },
+        "position": {
+          "x": 1120,
+          "y": 120
+        }
+      },
+      {
+        "id": "save",
+        "type": "record.save",
+        "name": "Record the invoice",
+        "config": {
+          "collection": "invoices",
+          "data": {
+            "invoice_number": {
+              "$ref": "nodes.approve.output.values.invoice_number"
+            },
+            "supplier": {
+              "$ref": "nodes.approve.output.values.supplier"
+            },
+            "issue_date": {
+              "$ref": "nodes.approve.output.values.issue_date"
+            },
+            "due_date": {
+              "$ref": "nodes.approve.output.values.due_date"
+            },
+            "currency": {
+              "$ref": "nodes.approve.output.values.currency"
+            },
+            "total_amount": {
+              "$ref": "nodes.approve.output.values.total_amount"
+            },
+            "iban": {
+              "$ref": "nodes.approve.output.values.iban"
+            },
+            "approved_by": {
+              "$ref": "nodes.approve.output.decided_by"
+            }
+          }
+        },
+        "position": {
+          "x": 1400,
+          "y": 120
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "start",
+        "port": "out",
+        "target": "read"
+      },
+      {
+        "source": "read",
+        "port": "out",
+        "target": "extract"
+      },
+      {
+        "source": "extract",
+        "port": "out",
+        "target": "check"
+      },
+      {
+        "source": "check",
+        "port": "valid",
+        "target": "approve"
+      },
+      {
+        "source": "check",
+        "port": "invalid",
+        "target": "approve"
+      },
+      {
+        "source": "approve",
+        "port": "approved",
+        "target": "save"
+      }
+    ]
+  }
+}

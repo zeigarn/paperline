@@ -10,7 +10,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from paperline.domain.graph import Graph
-from paperline.domain.node_types import NODE_TYPES
+from paperline.domain.inputs import InvalidInput, read_input
+from paperline.domain.node_types import NODE_TYPES, ManualTrigger
 from paperline.domain.planner import FINAL_RUN, NodeStatus, RunStatus
 from paperline.engine.transitions import (
     cancel,
@@ -20,7 +21,14 @@ from paperline.engine.transitions import (
     log,
     resume_after_decision,
 )
-from paperline.persistence.models import ApprovalRequest, NodeRun, Run, User, WorkflowVersion
+from paperline.persistence.models import (
+    ApprovalRequest,
+    NodeRun,
+    Run,
+    StoredDocument,
+    User,
+    WorkflowVersion,
+)
 
 
 class Refused(Exception):
@@ -33,6 +41,34 @@ class Refused(Exception):
         self.kind = kind
 
 
+def read_trigger_input(
+    session: Session, graph: Graph, data: Mapping[str, object], document_id: UUID | None
+) -> dict[str, object]:
+    """Checks what a person entered. The result is the output of the trigger node.
+
+    Raises InvalidInput with one entry per problem.
+    """
+    trigger = next(node for node in graph.nodes if NODE_TYPES[node.type].is_trigger)
+    needs_document = trigger.type == "trigger.document"
+    config = ManualTrigger() if needs_document else ManualTrigger.model_validate(trigger.config)
+    problems: list[dict[str, object]] = []
+    result: dict[str, object] = {}
+    try:
+        result = dict(read_input(config, data))
+    except InvalidInput as error:
+        problems = error.problems
+    document = session.get(StoredDocument, document_id) if document_id else None
+    if needs_document and document is None:
+        problems.append({"path": ["document_id"], "message": "Upload a document first."})
+    elif not needs_document and document_id is not None:
+        problems.append({"path": ["document_id"], "message": "The workflow uses no document."})
+    if problems:
+        raise InvalidInput(problems)
+    if document is not None:
+        result |= {"filename": document.filename, "sha256": document.sha256.hex()}
+    return result
+
+
 def start_run(
     session: Session,
     version: WorkflowVersion,
@@ -41,6 +77,7 @@ def start_run(
     trigger_output: Mapping[str, object],
     idempotency_key: str,
     request_hash: bytes,
+    document_id: UUID | None = None,
     rerun_of_id: UUID | None = None,
 ) -> tuple[Run, bool]:
     """Creates the run with all its nodes. Returns the existing run for a repeated request.
@@ -58,6 +95,7 @@ def start_run(
             started_by=started_by,
             idempotency_key=idempotency_key,
             request_hash=request_hash,
+            document_id=document_id,
             rerun_of_id=rerun_of_id,
         )
         .on_conflict_do_nothing(

@@ -5,6 +5,7 @@ import time
 from uuid import uuid4
 
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -27,10 +28,33 @@ DOCS_POLICY = (
 )
 
 
+LARGEST_JSON_BYTES = 1024 * 1024
+MULTIPART_OVERHEAD_BYTES = 64 * 1024
+
+
 class RequestMiddleware:
-    def __init__(self, app: ASGIApp, allowed_origins: tuple[str, ...]) -> None:
+    def __init__(
+        self, app: ASGIApp, allowed_origins: tuple[str, ...], max_upload_bytes: int
+    ) -> None:
         self.app = app
         self.allowed_origins = frozenset(allowed_origins)
+        self.max_upload_bytes = max_upload_bytes
+
+    def _limited(self, scope: Scope, receive: Receive) -> Receive:
+        """Stops reading a body that is too large, before it fills the temporary folder."""
+        upload = scope["path"].endswith("/documents")
+        limit = self.max_upload_bytes + MULTIPART_OVERHEAD_BYTES if upload else LARGEST_JSON_BYTES
+        received = 0
+
+        async def limited() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise HTTPException(413, "The request is too large.")
+            return message
+
+        return limited
 
     def _forbidden_origin(self, scope: Scope) -> bool:
         """Cookies are sent by browsers for other sites too, so look at who is asking.
@@ -80,7 +104,7 @@ class RequestMiddleware:
                 response = JSONResponse(problem, 403, media_type="application/problem+json")
                 await response(scope, receive, send_with_headers)
             else:
-                await self.app(scope, receive, send_with_headers)
+                await self.app(scope, self._limited(scope, receive), send_with_headers)
         finally:
             logger.info(
                 "request",

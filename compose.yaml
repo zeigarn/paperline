@@ -48,6 +48,38 @@ services:
       retries: 20
     restart: unless-stopped
 
+  worker:
+    <<: *backend
+    # More throughput: docker compose up --scale worker=3
+    command: ["paperline", "worker"]
+    environment:
+      <<: *backend-environment
+      PAPERLINE_AI_PROVIDER: ${PAPERLINE_AI_PROVIDER:-ollama}
+      # Ollama runs on the host, where it can use the graphics card.
+      PAPERLINE_OLLAMA_URL: ${PAPERLINE_CONTAINER_OLLAMA_URL:-http://host.docker.internal:11434}
+      PAPERLINE_OLLAMA_MODEL: ${PAPERLINE_OLLAMA_MODEL:-qwen3:8b}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    volumes: [documents:/data/documents]
+    # Time to finish the current step after "docker compose stop"
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  # docker compose --profile demo up: adds demo users, workflows and runs to an empty database
+  seed:
+    <<: *backend
+    profiles: [demo]
+    command: ["paperline", "seed-demo", "--samples", "/samples"]
+    environment:
+      <<: *backend-environment
+      PAPERLINE_DEMO_PASSWORD: ${PAPERLINE_DEMO_PASSWORD:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    volumes:
+      - documents:/data/documents
+      - ./samples:/samples:ro
+
 volumes:
   database:
   documents:

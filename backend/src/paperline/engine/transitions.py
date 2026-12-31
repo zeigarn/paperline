@@ -14,6 +14,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from paperline.domain.graph import Graph
+from paperline.domain.node_types import NODE_TYPES
 from paperline.domain.planner import (
     FINAL_NODE,
     FINAL_RUN,
@@ -36,6 +37,7 @@ from paperline.persistence.models import (
 )
 
 _ACTIVE_NODE = [status for status in NodeStatus if status not in FINAL_NODE]
+TECHNICAL_FAILURES = frozenset({"INTERNAL_ERROR", "WORKER_LOST"})
 _NO_LEASE = {"lease_token": None, "lease_owner": None, "lease_expires_at": None}
 
 
@@ -161,9 +163,9 @@ def complete(session: Session, run: Run, node: NodeRun, result: Completed) -> No
         session.add(record)
         session.flush()
         output["record_id"] = str(record.id)
-    _close_attempt(session, node, "succeeded", result.problem)
+    _close_attempt(session, node, "succeeded")
     _release(node)
-    _succeed(session, run, node, output, result.port, result.problem)
+    _succeed(session, run, node, output, result.port)
 
 
 def _succeed(
@@ -228,6 +230,8 @@ def fail_attempt(
     outcome: str = "failed",
 ) -> None:
     """Repeats the node later, or fails it together with the run."""
+    # Loaded first: a query after the changes below would write a half-changed row.
+    graph = _graph(session, run)
     _close_attempt(session, node, outcome, failure)
     _release(node)
     node.error_code = failure.code
@@ -243,7 +247,11 @@ def fail_attempt(
         node.available_at = func.now() + delay
         data["next_attempt_in_seconds"] = round(delay / timedelta(seconds=1), 1)
         log(session, run.id, "node_will_retry", node=node, level="warning", data=data)
-        continue_run(session, run)
+        continue_run(session, run, graph)
+        return
+
+    if (port := _fallback_port(graph, node, failure)) is not None:
+        _succeed(session, run, node, {}, port, failure)
         return
 
     node.status = NodeStatus.FAILED
@@ -255,6 +263,16 @@ def fail_attempt(
     run.error_message = failure.message
     run.error_node_id = node.node_id
     _set_run_status(session, run, RunStatus.FAILED)
+
+
+def _fallback_port(graph: Graph, node: NodeRun, failure: Failure) -> str | None:
+    """An AI node that gives up can go on with its second port, if somebody connected it.
+
+    Defects and lost workers are not a kind of AI answer. They always fail the run.
+    """
+    port = NODE_TYPES[node.node_type].fallback_port
+    connected = any(e.source == node.node_id and e.port == port for e in graph.edges)
+    return port if connected and failure.code not in TECHNICAL_FAILURES else None
 
 
 def cancel(session: Session, run: Run) -> None:

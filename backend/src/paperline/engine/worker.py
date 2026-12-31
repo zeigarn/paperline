@@ -7,10 +7,13 @@ import socket
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
+from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
+from pydantic import JsonValue
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
@@ -20,15 +23,18 @@ from paperline.domain.node_types import NODE_TYPES
 from paperline.domain.retry import Failure
 from paperline.engine.queue import Claim, claim_next, finish, recover_lost, renew
 from paperline.engine.results import (
+    AiCallLog,
     Completed,
+    Document,
     Handlers,
     NodeContext,
     NodeFailed,
     Result,
     canonical_json,
+    storable,
 )
 from paperline.persistence.database import SessionFactory
-from paperline.persistence.models import NodeRun, Run, WorkerSeen, WorkflowVersion
+from paperline.persistence.models import NodeRun, Run, StoredDocument, WorkerSeen, WorkflowVersion
 
 logger = logging.getLogger(__name__)
 
@@ -100,16 +106,14 @@ class LeaseKeeper:
                 logger.warning("heartbeat_failed", exc_info=True)
 
 
-type ContextLoader = Callable[[SessionFactory, Claim], NodeContext]
-
-
-def load_context(factory: SessionFactory, claim: Claim) -> NodeContext:
+def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> NodeContext:
     with factory() as session:
         run = session.get_one(Run, claim.run_id)
         version = session.get_one(WorkflowVersion, run.workflow_version_id)
         node = next(n for n in Graph.model_validate(version.graph).nodes if n.id == claim.node_id)
         rows = session.query(NodeRun.node_id, NodeRun.output).filter(NodeRun.run_id == run.id)
         outputs = {node_id: output for node_id, output in rows}
+        stored = session.get(StoredDocument, run.document_id) if run.document_id else None
     return NodeContext(
         run_id=claim.run_id,
         node_run_id=claim.node_run_id,
@@ -118,6 +122,14 @@ def load_context(factory: SessionFactory, claim: Claim) -> NodeContext:
         config=NODE_TYPES[claim.node_type].config.model_validate(node.config),
         outputs=outputs,  # type: ignore[arg-type]
         timeout_seconds=claim.timeout_seconds,
+        document=Document(
+            path=storage_dir / stored.storage_key,
+            filename=stored.filename,
+            media_type=stored.media_type,
+            sha256=stored.sha256.hex(),
+        )
+        if stored
+        else None,
     )
 
 
@@ -128,14 +140,14 @@ class Worker:
         handlers: Handlers,
         options: WorkerOptions | None = None,
         *,
-        load: ContextLoader = load_context,
+        storage_dir: Path = Path(),
         on_hang: Callable[[], None] = _end_process,
     ) -> None:
         self.id = f"{socket.gethostname()}-{os.getpid()}-{uuid4().hex[:6]}"
         self._factory = factory
         self._handlers = handlers
         self._options = options or WorkerOptions()
-        self._load = load
+        self._storage_dir = storage_dir
         self._on_hang = on_hang
         self._random = random.Random()  # noqa: S311 - only spreads delays
         self._next_recovery = 0.0
@@ -160,8 +172,9 @@ class Worker:
         if claim is None:
             return False
         with LeaseKeeper(self._factory, claim, self._options, self._on_hang):
-            result = self._execute(claim)
-            self._store(claim, result)
+            calls: list[AiCallLog] = []
+            result = self._execute(claim, calls)
+            self._store(claim, result, calls)
         return True
 
     def _recover_if_due(self) -> None:
@@ -178,18 +191,18 @@ class Worker:
         if recovered := recover_lost(self._factory, self._random):
             logger.warning("lost_nodes_recovered", extra={"count": recovered})
 
-    def _execute(self, claim: Claim) -> Result | Failure:
+    def _execute(self, claim: Claim, calls: list[AiCallLog]) -> Result | Failure:
         started = time.monotonic()
         try:
             handler = self._handlers[claim.node_type]
-            context = self._load(self._factory, claim)
+            context = load_context(self._factory, claim, self._storage_dir)
+            context = replace(context, ai_calls=calls)
             result = handler(context)
             context.remaining()  # A result after the deadline is a timeout, not a success.
-            if (
-                isinstance(result, Completed)
-                and len(canonical_json(result.output).encode()) > LARGEST_OUTPUT_BYTES
-            ):
-                raise NodeFailed("OUTPUT_TOO_LARGE", "The result of the step is too large.")
+            if isinstance(result, Completed):
+                result = replace(result, output=cast(dict[str, JsonValue], storable(result.output)))
+                if len(canonical_json(result.output).encode()) > LARGEST_OUTPUT_BYTES:
+                    raise NodeFailed("OUTPUT_TOO_LARGE", "The result of the step is too large.")
         except NodeFailed as error:
             return error.failure
         except Exception:
@@ -208,11 +221,11 @@ class Worker:
             )
         return result
 
-    def _store(self, claim: Claim, result: Result | Failure) -> None:
+    def _store(self, claim: Claim, result: Result | Failure, calls: list[AiCallLog]) -> None:
         """Repeats the commit after a lost connection. This is safe because of the lease token."""
         for attempt in range(5):
             try:
-                finish(self._factory, claim, result, self._random)
+                finish(self._factory, claim, result, self._random, calls)
                 return
             except DBAPIError:
                 logger.warning("result_not_stored", exc_info=True)

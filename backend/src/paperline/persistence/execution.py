@@ -32,6 +32,7 @@ class Run(WithId, WithCreatedAt, Base):
     workflow_version_id: Mapped[UUID]
     status: Mapped[str]
     input: Mapped[Json]
+    document_id: Mapped[UUID | None] = mapped_column(ForeignKey("documents.id"))
     started_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     idempotency_key: Mapped[str]
     request_hash: Mapped[bytes] = mapped_column(LargeBinary)
