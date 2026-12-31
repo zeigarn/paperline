@@ -103,6 +103,8 @@ Three details carry the correctness:
 | How often is a result accepted? | Once, and only from the worker that holds the lease |
 | Can a record be saved twice? | No. It is stored in the same transaction as the result |
 | Can a webhook arrive twice? | **Yes.** If a worker dies after sending and before storing, the message is sent again. Every attempt has the same `webhook-id` and `Idempotency-Key`, so the receiver can recognise it. Nobody can promise more without the help of the receiver |
+| Is a webhook that failed really not received? | **Not always.** After "no answer", the receiver may have acted although the step has failed. The message of the step says so |
+| Is "Run again" the same message? | **No.** It is a new run with a new `webhook-id`. A receiver that has to prevent double bookings also needs a key from the content, such as the invoice number |
 | Does an open approval survive a restart? | Yes. It has no worker, no lease and no timer |
 | Does publishing a new version change active runs? | No. A run keeps the version it started with |
 | Is one start request one run? | Yes. The same `Idempotency-Key` with the same content returns the same run |

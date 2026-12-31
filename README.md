@@ -16,7 +16,7 @@ waits, for minutes or for weeks, until a person has compared the values with the
 this person approved is stored and sent to accounting.
 
 You build such workflows in a visual editor. The engine behind it keeps every step in PostgreSQL, so
-nothing is lost if a worker, or the whole machine, stops in the middle.
+nothing is lost if a worker, or every container at once, is killed in the middle.
 
 ## Try it
 
@@ -111,9 +111,24 @@ still ends correctly. [All tests and measurements](docs/testing.md)
 **Built with** Python 3.12, FastAPI, SQLAlchemy, PostgreSQL 18, React 19, TypeScript, React Flow,
 Tailwind CSS, Playwright and Docker.
 
+## Development approach
+
+This project was developed with an AI-assisted software engineering workflow, and the AI had a large
+part in it. An AI coding assistant wrote most of the code, the tests and the documentation. The project
+owner set the goal, the scope and the requirements, approved the architecture and the main technical
+decisions before the implementation began, and directed the design of the interface.
+
+The code reviews before version 1.0 were made with AI tools too. They do not replace a review by an
+independent person, which has not happened yet. For this reason, the project relies on evidence that
+everybody can check: automated tests, [recorded decisions](docs/adr/README.md),
+[repeatable measurements](docs/testing.md) and documented limits.
+
+This is separate from the language model inside the product, whose answers always
+[count as proposals](docs/security.md).
+
 ## Limits
 
-Paperline is a portfolio project. Nobody outside has audited it. Do not use it for real personal data
+Paperline is a portfolio project. Nobody independent has audited it. Do not use it for real personal data
 without reading [what is missing](docs/security.md#what-is-missing-for-real-use). It also has:
 
 - no text recognition for scans. A PDF without text is refused with a clear message
@@ -130,7 +145,7 @@ without reading [what is missing](docs/security.md#what-is-missing-for-real-use)
 | [Execution](docs/execution.md) | States, branches, retries, guarantees |
 | [Database](docs/database.md) | Diagram, tables, rules inside the database |
 | [API](docs/api.md) | Conventions, routes, receiving webhooks |
-| [Security](docs/security.md) | Threats, protection, what remains |
+| [Security](docs/security.md) | Threats, protection, what remains. [How to report a problem](SECURITY.md) |
 | [Models](docs/models.md) | Ollama, stored answers, measured quality |
 | [Tests](docs/testing.md) | Levels, results, throughput |
 | [Running it](docs/operations.md) | Settings, HTTPS, backup, updates |

@@ -34,12 +34,19 @@ memory, **no graphics card**, context of 4096 tokens.
 
 | Model | Correct | Missed | Wrong | Seconds for one invoice or contract | Processor |
 | --- | --- | --- | --- | --- | --- |
-| `qwen3:1.7b` | 48 of 51 | 1 | 2 | 20 to 32 | AMD EPYC 9V45 |
-| `qwen3:4b` | 50 of 51 | 0 | 1 | 125 to 167 | AMD EPYC 7763 |
-| `qwen3:8b` | 49 of 51 | 0 | 2 | 130 to 186 | AMD EPYC 9V74 |
+| `qwen3:1.7b` | 48 of 51 | 1 | 2 | 19 to 27 | AMD EPYC 9V45 |
+| `qwen3:4b` | 50 of 51 | 0 | 1 | 45 to 62 | AMD EPYC 9V45 |
+| `qwen3:8b` | 49 of 51 | 0 | 2 | 187 to 298 | Intel Xeon Platinum 8573C |
 
-GitHub gave each model another processor, so the times cannot be compared with each other. An earlier
-run on slower processors gave the same answers for the first two models.
+These are the times of the last of two complete runs. The answers were the same in both, the times were
+not: GitHub gives each job another processor. In the first run `qwen3:4b` needed 125 to 167 seconds and
+`qwen3:8b` 130 to 186. So the times show only an order of magnitude and do not compare the models.
+
+**The default time limit can be too short without a graphics card.** The measurement allows 900 seconds for
+each document. In a workflow, an AI step has 120 seconds for one attempt. `qwen3:8b`, which is the default
+model, needed more for every invoice and contract in both runs, and `qwen3:4b` in one of them. Such a step
+fails with a timeout after three attempts. Set "Seconds for one attempt" in the editor to a higher value, up
+to 600, or use a smaller model or a graphics card.
 
 What was wrong:
 
@@ -50,7 +57,10 @@ What was wrong:
 - `qwen3:1.7b` left out the spaces of a bank account and shortened two roles in a contract. It missed
   one yes/no value.
 
-The larger model was not the safer one.
+The larger model was not the safer one. But this was **one** attack with one sentence. That
+`qwen3:1.7b` did not follow it does not mean that it is safe against others.
+
+[`docs/evaluations`](evaluations) has the complete answers of this measurement.
 
 **What these numbers do not say.** Eight short synthetic documents in English say little about real
 invoices. They show that the integration works and where a person is needed. Measure with your own

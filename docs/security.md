@@ -25,7 +25,7 @@ Documents, the values in them, decisions, passwords, and the internal network of
 | **Approving the own request** | The person who started a run cannot decide it, unless the workflow allows it | Two people who work together |
 | **Approving something else than shown** | The decision contains the hash of the values. The database checks the hash again | |
 | **Scripts in documents or answers** | Everything is shown as text. A strict content policy forbids inline scripts and other origins | |
-| **"I did not do that"** | Every action writes its entry in the activity log in the same transaction. The database refuses to change or delete entries | An administrator of the database can switch that off |
+| **"I did not do that"** | Every action writes its entry in the activity log in the same transaction. The database refuses to change or delete entries | An administrator of the database can switch that off. The application itself signs in as the owner of the database, so somebody who controls the server process can too |
 | **Secrets in logs or answers** | Logs contain no document text, no passwords and no query strings. Errors are logged with their kind and place, without their message. Signing keys are read from the environment, the interface knows only their names | Everybody with access to the machine |
 | **Too much work** | Limits for uploads, graph size, text length and active runs of a person | A real attack on the availability |
 
@@ -59,6 +59,19 @@ did not help, because the false account does appear there.
 
 A better prompt is not a protection. The protection is that a person compares the value with the
 document before anything leaves the system. See [models.md](models.md) for the measurement.
+
+## When a person has to approve
+
+The check before publishing enforces it, and the webhook step checks the values again before sending.
+
+| Situation | Approval |
+| --- | --- |
+| A webhook that comes after a model on any way | Required on every way between the two |
+| A webhook that sends a value of a model or a document, or a rule or branch that repeats one | Required, and it sends the approved values |
+| A webhook that sends only what a person typed at the start, with no model before it | Not required |
+| Saving a record inside Paperline, also with values of a model | **Not required.** The workflow decides. Two of the examples do it: *Support request triage* for a clear request, and *Contract details* if all rules pass. A false value that passes the rules is then stored without anybody looking |
+
+So "a person decides" is a guarantee for what leaves the system. It is not one for what is stored in it.
 
 ## Details that are easy to get wrong
 
@@ -100,4 +113,4 @@ application. Block this path in nginx if you do not need it.
 
 ## Reporting a problem
 
-Please open a private security advisory on GitHub and not a public issue.
+See [SECURITY.md](../SECURITY.md).
