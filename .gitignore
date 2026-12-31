@@ -21,7 +21,7 @@ test-results/
 .env
 !.env.example
 webhook-secrets.env
-/var/
+var/
 
 # Editors
 .idea/

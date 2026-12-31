@@ -9,11 +9,22 @@ You need Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 24 and Docker fo
 
 ```bash
 cp .env.example .env
+```
+
+In `.env`, change the receiver of the demo webhooks, because it does not run in a container now:
+
+```bash
+PAPERLINE_WEBHOOK_ALLOWED_PRIVATE_HOSTS=127.0.0.1:9000
+```
+
+Start the database:
+
+```bash
 docker run --detach --name paperline-db --publish 127.0.0.1:5432:5432 \
   --env POSTGRES_USER=paperline --env POSTGRES_PASSWORD=paperline-dev postgres:18-alpine
 ```
 
-**Backend**, in two terminals. `UV_ENV_FILE` makes uv read the settings. In PowerShell write
+**Backend**, in three terminals. `UV_ENV_FILE` makes uv read the settings. In PowerShell write
 `$env:UV_ENV_FILE = "../.env"`.
 
 ```bash
@@ -29,6 +40,12 @@ uv run paperline serve
 cd backend
 export UV_ENV_FILE=../.env
 uv run paperline worker
+```
+
+```bash
+cd backend
+export UV_ENV_FILE=../.env
+uv run paperline demo-receiver
 ```
 
 **Frontend**, at <http://localhost:5174>:
