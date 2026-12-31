@@ -18,6 +18,9 @@ test('an invoice goes from the upload over a decision to a record', async ({ bro
   await expect(approver.getByText('by Alba Approver')).toBeVisible()
 
   await expect(operator.getByText('Succeeded', { exact: true }).first()).toBeVisible()
+  // The installation with the demo receiver has one more step, which sends the approved values.
+  const sent = operator.getByRole('button', { name: /Tell accounting/ })
+  if ((await sent.count()) > 0) await expect(sent).toContainText('succeeded')
   await operator.goto('/records?collection=invoices')
   const id = run.split('/').at(-1) ?? ''
   const row = operator.getByRole('row').filter({ has: operator.locator(`a[href="/runs/${id}"]`) })

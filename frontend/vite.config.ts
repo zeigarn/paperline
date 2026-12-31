@@ -10,7 +10,8 @@ export default defineConfig({
     // Same origin as in production, so the session cookie works the same way.
     proxy: { '/api': process.env.PAPERLINE_API ?? 'http://127.0.0.1:8000' },
   },
-  build: { sourcemap: false, chunkSizeWarningLimit: 400 },
+  // Everything stays a file of its own: the content policy does not allow data in the style sheet.
+  build: { sourcemap: false, chunkSizeWarningLimit: 400, assetsInlineLimit: 0 },
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.tsx'],
