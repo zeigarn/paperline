@@ -92,6 +92,7 @@ The tests create their own databases on this server and delete them again. Witho
 | Changed | Do |
 | --- | --- |
 | The API | `uv run paperline openapi > ../docs/openapi.json`, then `npm run api` in `frontend/` |
+| A text of the interface | Its Turkish entry in [`tr.ts`](frontend/src/i18n/tr.ts), or in [`server.ts`](frontend/src/i18n/server.ts) if the server writes it |
 | A model of the database | `uv run alembic revision --autogenerate -m "..."`, read the result, then `uv run python tools/draw_schema.py` |
 | A promise of the engine | [docs/execution.md](docs/execution.md) and its test |
 | An important decision | A new file in [docs/adr](docs/adr/README.md) |

@@ -17,6 +17,8 @@ import { ApiError, client, messageOf, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { useCan, useDraft, useNodeTypes, useWorkflow } from '../../api/queries'
 import { count } from '../../format'
+import { t } from '../../i18n'
+import { fromServer } from '../../i18n/server'
 import { Button, Choice, Dialog, ErrorNote, Field, Loading } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
 import { addStep, asDraft, tidy } from '../../workflow/edit'
@@ -143,7 +145,7 @@ function Editor({
       if (error instanceof ApiError && error.status === 412) setDialog('conflict')
     },
   })
-  const saveNow = () => save.mutate(saved.revision, { onSuccess: () => notify('Draft saved') })
+  const saveNow = () => save.mutate(saved.revision, { onSuccess: () => notify(t('Draft saved')) })
 
   const add = (type: string, position?: { x: number; y: number }) => {
     const result = addStep(graph, type, position ? undefined : chosen, position)
@@ -181,7 +183,7 @@ function Editor({
     }
   }, [])
   useEffect(() => {
-    document.title = `Edit ${workflow.name} | Paperline`
+    document.title = `${t('Edit {name}', { name: workflow.name })} | Paperline`
   }, [workflow.name])
 
   const problems = useMemo(() => {
@@ -201,7 +203,7 @@ function Editor({
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 md:px-8 xl:px-12">
         <Link
           to={`/workflows/${workflow.id}`}
-          aria-label="Back to the workflow"
+          aria-label={t('Back to the workflow')}
           className="icon-button -ml-2"
         >
           <ArrowLeft size={18} aria-hidden />
@@ -211,7 +213,7 @@ function Editor({
             {workflow.name}
           </h1>
           <p role="status" className="text-small text-ink-soft">
-            {save.isPending ? 'Saving' : changed ? 'Not saved yet' : 'Draft is saved'}
+            {save.isPending ? t('Saving') : changed ? t('Not saved yet') : t('Draft is saved')}
           </p>
         </div>
         <ProblemCount
@@ -221,25 +223,25 @@ function Editor({
           show={() => setChosen(undefined)}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <IconButton label="Undo" disabled={!history.canUndo} onClick={history.undo}>
+          <IconButton label={t('Undo')} disabled={!history.canUndo} onClick={history.undo}>
             <Undo2 size={18} aria-hidden />
           </IconButton>
-          <IconButton label="Redo" disabled={!history.canRedo} onClick={history.redo}>
+          <IconButton label={t('Redo')} disabled={!history.canRedo} onClick={history.redo}>
             <Redo2 size={18} aria-hidden />
           </IconButton>
           <IconButton
-            label="Arrange the steps"
+            label={t('Arrange the steps')}
             disabled={graph.nodes.length < 2}
             onClick={() => change(tidy(graph))}
           >
             <AlignVerticalSpaceAround size={18} aria-hidden />
           </IconButton>
           <Button busy={save.isPending} disabled={!changed || save.isPending} onClick={saveNow}>
-            Save
+            {t('Save')}
           </Button>
           {canPublish && (
             <Button tone="primary" onClick={() => setDialog('publish')}>
-              Publish
+              {t('Publish')}
             </Button>
           )}
         </div>
@@ -251,7 +253,7 @@ function Editor({
       )}
       {checkError && (
         <p role="alert" className="px-5 py-2 text-bad">
-          The workflow cannot be checked right now. {messageOf(checkError)}
+          {t('The workflow cannot be checked right now.')} {messageOf(checkError)}
         </p>
       )}
       <div className="grid min-h-0 flex-1 border-t border-rule lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[15.5rem_minmax(0,1fr)_26rem]">
@@ -261,7 +263,7 @@ function Editor({
         <div className="relative flex min-h-0 min-w-0 flex-col bg-desk-deep">
           <div className="z-10 flex items-center gap-2 p-3 *:pointer-events-auto lg:pointer-events-none lg:absolute lg:top-0 lg:left-0">
             <Choice
-              label="View"
+              label={t('View')}
               value={view}
               options={[
                 {
@@ -269,7 +271,7 @@ function Editor({
                   label: (
                     <>
                       <Spline size={16} aria-hidden />
-                      Picture
+                      {t('Picture')}
                     </>
                   ),
                 },
@@ -278,7 +280,7 @@ function Editor({
                   label: (
                     <>
                       <ListTree size={16} aria-hidden />
-                      List
+                      {t('List')}
                     </>
                   ),
                 },
@@ -287,7 +289,7 @@ function Editor({
             />
             <Button className="xl:hidden" onClick={() => setDialog('add')}>
               <Plus size={16} aria-hidden />
-              Add step
+              {t('Add step')}
             </Button>
           </div>
           <div
@@ -295,10 +297,11 @@ function Editor({
           >
             {graph.nodes.length === 0 ? (
               <div className="mx-auto max-w-[44ch] px-6 py-16 text-center">
-                <p className="font-semibold">This workflow is empty</p>
+                <p className="font-semibold">{t('This workflow is empty')}</p>
                 <p className="mt-1 text-ink-soft">
-                  Begin with a start: somebody fills in a form, or uploads a document. Then add what
-                  should happen next.
+                  {t(
+                    'Begin with a start: somebody fills in a form, or uploads a document. Then add what should happen next.',
+                  )}
                 </p>
               </div>
             ) : view === 'picture' ? (
@@ -315,7 +318,7 @@ function Editor({
             )}
           </div>
         </div>
-        <aside aria-label="Details" className="paper min-h-0 lg:overflow-y-auto">
+        <aside aria-label={t('Details')} className="paper min-h-0 lg:overflow-y-auto">
           {node ? (
             <StepPanel
               key={node.id}
@@ -332,9 +335,11 @@ function Editor({
         </aside>
       </div>
       {dialog === 'add' && (
-        <Dialog title="Add a step" onClose={() => setDialog(undefined)}>
+        <Dialog title={t('Add a step')} onClose={() => setDialog(undefined)}>
           {node && !isTrigger(node.type) && (
-            <p className="mb-4 text-ink-soft">It is placed after “{node.name}”.</p>
+            <p className="mb-4 text-ink-soft">
+              {t('It is placed after “{step}”.', { step: node.name })}
+            </p>
           )}
           <Palette add={add} hasTrigger={hasTrigger} details />
         </Dialog>
@@ -364,7 +369,7 @@ function Editor({
             setDialog(undefined)
           }}
           replace={(newer) =>
-            save.mutate(newer.revision, { onSuccess: () => notify('Draft saved') })
+            save.mutate(newer.revision, { onSuccess: () => notify(t('Draft saved')) })
           }
           onClose={() => setDialog(undefined)}
         />
@@ -393,7 +398,7 @@ function ProblemCount({
     return (
       <button type="button" onClick={show} className="button button-quiet">
         <Check size={17} aria-hidden />
-        {canPublish ? 'Can be published' : 'Ready for an administrator to publish'}
+        {canPublish ? t('Can be published') : t('Ready for an administrator to publish')}
         {notes > 0 && `, ${count(notes, 'note')}`}
       </button>
     )
@@ -419,7 +424,7 @@ function StepList({
 }) {
   const names = new Map(graph.nodes.map((node) => [node.id, node.name]))
   return (
-    <ol aria-label="Steps" className="space-y-1.5 px-3 pb-4">
+    <ol aria-label={t('Steps')} className="space-y-1.5 px-3 pb-4">
       {inOrder(graph).map((node) => {
         const kind = kindOf(node.type)
         const problem = problems.get(node.id)
@@ -450,7 +455,7 @@ function StepList({
                 <TriangleAlert
                   size={17}
                   className={`mt-0.5 shrink-0 ${problem === 'error' ? 'text-bad' : 'text-ink-soft'}`}
-                  aria-label={problem === 'error' ? 'Has a problem' : 'Has a note'}
+                  aria-label={problem === 'error' ? t('Has a problem') : t('Has a note')}
                 />
               )}
             </button>
@@ -473,12 +478,12 @@ function Problems({
   const known = new Set(graph.nodes.map((node) => node.id))
   const sorted = [...issues].sort((a, b) => a.severity.localeCompare(b.severity))
   return (
-    <section aria-label="Problems" className="px-5 py-4">
-      <h2>{issues.length === 0 ? 'No problems' : 'Before you publish'}</h2>
+    <section aria-label={t('Problems')} className="px-5 py-4">
+      <h2>{issues.length === 0 ? t('No problems') : t('Before you publish')}</h2>
       <p className="mt-1 text-ink-soft">
         {graph.nodes.length === 0
-          ? 'Problems appear here while you build.'
-          : 'Choose a step to change its settings.'}
+          ? t('Problems appear here while you build.')
+          : t('Choose a step to change its settings.')}
       </p>
       <ul className="mt-4 space-y-1">
         {sorted.map((issue, index) => {
@@ -486,7 +491,7 @@ function Problems({
           if (!target)
             return (
               <li key={index} className="px-2 py-1.5">
-                <IssueLine issue={issue} text={issue.message} />
+                <IssueLine issue={issue} text={fromServer(issue.message)} />
               </li>
             )
           return (
@@ -496,7 +501,7 @@ function Problems({
                 className="flex w-full cursor-pointer rounded-control px-2 py-1.5 text-left hover:bg-well"
                 onClick={() => choose(target)}
               >
-                <IssueLine issue={issue} text={issue.message} />
+                <IssueLine issue={issue} text={fromServer(issue.message)} />
               </button>
             </li>
           )
@@ -537,29 +542,29 @@ function PublishDialog({
     onSuccess: async (version) => {
       await queries.invalidateQueries({ queryKey: ['workflow', workflow.id] })
       void queries.invalidateQueries({ queryKey: ['workflows'] })
-      notify(`Version ${version.version_number} published`)
+      notify(t('Version {number} published', { number: version.version_number }))
       onPublished()
     },
   })
   const next = (workflow.latest_version ?? 0) + 1
   return (
-    <Dialog title={`Publish version ${next}`} onClose={onClose}>
+    <Dialog title={t('Publish version {number}', { number: next })} onClose={onClose}>
       {errors.length > 0 ? (
         <>
           <p>
             {errors.length === 1
-              ? 'One problem has to be solved first.'
-              : `${errors.length} problems have to be solved first.`}
+              ? t('One problem has to be solved first.')
+              : t('{count} problems have to be solved first.', { count: errors.length })}
           </p>
           <ul className="mt-3 space-y-2">
             {errors.slice(0, 6).map((issue, index) => (
               <li key={index}>
-                <IssueLine issue={issue} text={issue.message} />
+                <IssueLine issue={issue} text={fromServer(issue.message)} />
               </li>
             ))}
           </ul>
           <div className="mt-5 flex justify-end">
-            <Button onClick={onClose}>Close</Button>
+            <Button onClick={onClose}>{t('Close')}</Button>
           </div>
         </>
       ) : (
@@ -571,11 +576,12 @@ function PublishDialog({
           }}
         >
           <p>
-            New runs use this version. Runs that are active finish with the version they started
-            with.
+            {t(
+              'New runs use this version. Runs that are active finish with the version they started with.',
+            )}
           </p>
           {publish.isError && <ErrorNote error={publish.error} />}
-          <Field label="What has changed" optional>
+          <Field label={t('What has changed')} optional>
             {(props) => (
               <textarea
                 {...props}
@@ -588,14 +594,14 @@ function PublishDialog({
             )}
           </Field>
           <div className="flex justify-end gap-2">
-            <Button onClick={onClose}>Close</Button>
+            <Button onClick={onClose}>{t('Close')}</Button>
             <Button
               type="submit"
               tone="primary"
               busy={publish.isPending}
               disabled={!isCurrent || publish.isPending}
             >
-              Publish version {next}
+              {t('Publish version {number}', { number: next })}
             </Button>
           </div>
         </form>
@@ -628,18 +634,19 @@ function ConflictDialog({
   })
   const waiting = busy || newer.isPending
   return (
-    <Dialog title="Somebody else changed this draft" onClose={onClose}>
+    <Dialog title={t('Somebody else changed this draft')} onClose={onClose}>
       <p>
-        Another person, or you in another window, saved the draft after you opened it. Only one of
-        the two can be kept.
+        {t(
+          'Another person, or you in another window, saved the draft after you opened it. Only one of the two can be kept.',
+        )}
       </p>
       {newer.isError && <ErrorNote error={newer.error} />}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <Button disabled={waiting} onClick={() => newer.mutate('load')}>
-          Load the other one
+          {t('Load the other one')}
         </Button>
         <Button tone="danger" disabled={waiting} onClick={() => newer.mutate('replace')}>
-          Replace it with mine
+          {t('Replace it with mine')}
         </Button>
       </div>
     </Dialog>
@@ -661,13 +668,13 @@ function LeaveDialog({
   )
   if (blocker.state !== 'blocked') return null
   return (
-    <Dialog title="Save your changes?" onClose={() => blocker.reset()}>
-      <p>The draft has changes that are not saved.</p>
+    <Dialog title={t('Save your changes?')} onClose={() => blocker.reset()}>
+      <p>{t('The draft has changes that are not saved.')}</p>
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <Button tone="danger" className="mr-auto" onClick={() => blocker.proceed()}>
-          Discard changes
+          {t('Discard changes')}
         </Button>
-        <Button onClick={() => blocker.reset()}>Keep editing</Button>
+        <Button onClick={() => blocker.reset()}>{t('Keep editing')}</Button>
         <Button
           tone="primary"
           busy={saving}
@@ -678,7 +685,7 @@ function LeaveDialog({
             )
           }}
         >
-          Save and leave
+          {t('Save and leave')}
         </Button>
       </div>
     </Dialog>

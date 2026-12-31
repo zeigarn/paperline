@@ -1,6 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { humanise } from '../format'
+import { t } from '../i18n'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -11,12 +12,12 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
  */
 export function Value({ value, turn }: { value: unknown; turn?: number }) {
   if (value === null || value === undefined || value === '')
-    return <span className="text-ink-soft italic">No value</span>
+    return <span className="text-ink-soft italic">{t('No value')}</span>
   if (Array.isArray(value)) return <List items={value} turn={turn} />
   if (isObject(value)) return <Values values={value} proposed={() => turn !== undefined} />
   const text =
     typeof value === 'boolean' ? (
-      <>{value ? 'Yes' : 'No'}</>
+      <>{value ? t('Yes') : t('No')}</>
     ) : (
       <span className="whitespace-pre-wrap wrap-anywhere">
         {typeof value === 'string' ? value : JSON.stringify(value)}
@@ -26,7 +27,7 @@ export function Value({ value, turn }: { value: unknown; turn?: number }) {
 }
 
 function List({ items, turn }: { items: unknown[]; turn: number | undefined }) {
-  if (items.length === 0) return <span className="text-ink-soft italic">None</span>
+  if (items.length === 0) return <span className="text-ink-soft italic">{t('None')}</span>
   if (!items.every(isObject))
     return (
       <ul className="list-disc pl-5">
@@ -98,7 +99,7 @@ export function Values({
   dense?: boolean
 }) {
   const entries = Object.entries(values)
-  if (entries.length === 0) return <p className="text-ink-soft">This step has no result.</p>
+  if (entries.length === 0) return <p className="text-ink-soft">{t('This step has no result.')}</p>
   return (
     <dl className="grid grid-cols-1 sm:grid-cols-[minmax(8rem,11rem)_1fr]">
       {entries.map(([key, value], index) => (
@@ -111,7 +112,7 @@ export function Values({
           >
             {wrong?.(key) ? (
               <span className="flex gap-2 font-semibold text-bad">
-                <TriangleAlert size={18} className="mt-0.5 shrink-0" aria-label="Not passed" />
+                <TriangleAlert size={18} className="mt-0.5 shrink-0" aria-label={t('Not passed')} />
                 <Value value={value} />
               </span>
             ) : (

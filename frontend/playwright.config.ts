@@ -55,5 +55,22 @@ export default defineConfig({
       testIgnore: 'keyboard.spec.ts',
       use: { ...devices['Desktop Safari'], viewport: desktop },
     },
+    {
+      name: 'turkish',
+      dependencies: ['setup'],
+      testMatch: 'pages.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        channel,
+        viewport: desktop,
+        locale: 'tr-TR',
+      },
+    },
+    {
+      name: 'turkish mobile',
+      dependencies: ['setup'],
+      testMatch: 'pages.spec.ts',
+      use: { ...devices['Pixel 7'], channel, locale: 'tr-TR', colorScheme: 'dark' },
+    },
   ],
 })

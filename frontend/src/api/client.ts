@@ -1,10 +1,11 @@
 import createClient from 'openapi-fetch'
+import { fromServer } from '../i18n/server'
 import type { components, paths } from './schema'
 
 export type Schemas = components['schemas']
 export type Problem = Schemas['Problem']
 
-/** An answer of the server that is not a success. `message` can be shown to the user. */
+/** An answer of the server that is not a success. `messageOf` makes a text for the user of it. */
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
@@ -49,7 +50,7 @@ export async function send<Data>(request: Promise<Result<Data>>): Promise<Data> 
 }
 
 export function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : 'Something went wrong.'
+  return fromServer(error instanceof Error ? error.message : 'Something went wrong.')
 }
 
 /** The checks of the server speak to programmers. */
@@ -66,7 +67,7 @@ export function fieldErrors(error: unknown): Record<string, string> {
   for (const issue of error.issues) {
     if (Array.isArray(issue.path) && typeof issue.message === 'string') {
       const path = issue.path.filter((part) => part !== 'body').join('.')
-      result[path] ??= plain(issue.message)
+      result[path] ??= fromServer(plain(issue.message))
     }
   }
   return result

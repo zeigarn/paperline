@@ -10,6 +10,8 @@ import {
   updateStep,
 } from '../../workflow/edit'
 import type { Draft } from '../../workflow/edit'
+import { t } from '../../i18n'
+import { fromServer } from '../../i18n/server'
 import { KindIcon } from '../../workflow/KindIcon'
 import { isTrigger, kindOf, portLabel, portsOf } from '../../workflow/nodeTypes'
 import type { GraphNode } from '../../workflow/nodeTypes'
@@ -29,7 +31,8 @@ interface Props {
 }
 
 /** A message of the server without the name of the step, which is already the title. */
-const plain = (issue: Issue, node: GraphNode) => issue.message.replace(`“${node.name}”: `, '')
+const plain = (issue: Issue, node: GraphNode) =>
+  fromServer(issue.message.replace(`“${node.name}”: `, ''))
 
 /** On a small screen the settings are below the list, so choosing a step has to lead there. */
 function useArrival() {
@@ -59,7 +62,7 @@ export function StepPanel({ graph, node, issues, defaults, change, close }: Prop
   const general = own.filter((issue) => issue.path.length === 0)
 
   return (
-    <section aria-label={`Settings of ${node.name}`}>
+    <section aria-label={t('Settings of {name}', { name: node.name })}>
       <div className="flex items-start gap-3 px-5 pt-4 pb-1">
         <KindIcon type={node.type} size={38} />
         <div className="min-w-0 flex-1">
@@ -68,7 +71,7 @@ export function StepPanel({ graph, node, issues, defaults, change, close }: Prop
           </h2>
           <p className="text-small text-ink-soft">{kindOf(node.type).description}</p>
         </div>
-        <IconButton label="Close the settings" onClick={close}>
+        <IconButton label={t('Close the settings')} onClick={close}>
           <X size={18} aria-hidden />
         </IconButton>
       </div>
@@ -83,10 +86,10 @@ export function StepPanel({ graph, node, issues, defaults, change, close }: Prop
           </ul>
         )}
         <TextInput
-          label="Name of the step"
+          label={t('Name of the step')}
           maxLength={80}
           value={node.name}
-          error={node.name.trim() ? undefined : 'This must not be empty.'}
+          error={node.name.trim() ? undefined : t('This must not be empty.')}
           onChange={(name) => change(updateStep(graph, node.id, { name }), `${node.id}.name`)}
         />
         <Settings graph={graph} node={node} change={change} errorAt={errorAt} />
@@ -96,7 +99,7 @@ export function StepPanel({ graph, node, issues, defaults, change, close }: Prop
         )}
         <Button tone="danger" onClick={() => change(removeSteps(graph, [node.id]))}>
           <Trash2 size={16} aria-hidden />
-          Remove this step
+          {t('Remove this step')}
         </Button>
       </div>
     </section>
@@ -109,7 +112,7 @@ export function IssueLine({ issue, text }: { issue: Issue; text: string }) {
       <TriangleAlert
         size={17}
         className={`mt-0.5 shrink-0 ${issue.severity === 'error' ? 'text-bad' : 'text-ink-soft'}`}
-        aria-label={issue.severity === 'error' ? 'Problem' : 'Note'}
+        aria-label={issue.severity === 'error' ? t('Problem') : t('Note')}
       />
       <span>{text}</span>
     </span>
@@ -121,7 +124,7 @@ function Connections({ graph, node, change }: Pick<Props, 'graph' | 'node' | 'ch
   const names = new Map(graph.nodes.map((item) => [item.id, item.name]))
   return (
     <fieldset>
-      <legend className="mb-1.5 font-semibold">What comes next</legend>
+      <legend className="mb-1.5 font-semibold">{t('What comes next')}</legend>
       <div className="space-y-3">
         {portsOf(node).map((port) => {
           const label = portLabel(node, port)
@@ -135,7 +138,10 @@ function Connections({ graph, node, change }: Pick<Props, 'graph' | 'node' | 'ch
                   <li key={link.target} className="flex items-center justify-between gap-2">
                     <span className="font-medium">{names.get(link.target) ?? link.target}</span>
                     <IconButton
-                      label={`Disconnect ${label} from ${names.get(link.target) ?? link.target}`}
+                      label={t('Disconnect {output} from {step}', {
+                        output: label,
+                        step: names.get(link.target) ?? link.target,
+                      })}
                       onClick={() => change(disconnect(graph, [linkId(link)]))}
                     >
                       <X size={16} aria-hidden />
@@ -145,13 +151,13 @@ function Connections({ graph, node, change }: Pick<Props, 'graph' | 'node' | 'ch
               </ul>
               {targets.length > 0 && (
                 <select
-                  aria-label={`Connect ${label} to`}
+                  aria-label={t('Connect {output} to', { output: label })}
                   className="input mt-1"
                   value=""
                   onChange={(event) => change(connect(graph, node.id, port, event.target.value))}
                 >
                   <option value="">
-                    {links.length > 0 ? 'Also continue with' : 'The path ends here'}
+                    {links.length > 0 ? t('Also continue with') : t('The path ends here')}
                   </option>
                   {targets.map((item) => (
                     <option key={item.id} value={item.id}>
@@ -182,7 +188,7 @@ function Limits({
   ) => (
     <NumberInput
       label={label}
-      hint={`Usually ${usual}. At most ${most}.`}
+      hint={t('Usually {usual}. At most {most}.', { usual, most })}
       most={most}
       value={node[key] ?? null}
       onChange={(value) =>
@@ -192,13 +198,14 @@ function Limits({
   )
   return (
     <details>
-      <summary className="font-semibold">Time limit and attempts</summary>
+      <summary className="font-semibold">{t('Time limit and attempts')}</summary>
       <div className="mt-3 space-y-4">
-        {number('timeout_seconds', 'Seconds for one attempt', defaults.timeout_seconds, 1800)}
-        {number('max_attempts', 'Attempts', defaults.max_attempts, 10)}
+        {number('timeout_seconds', t('Seconds for one attempt'), defaults.timeout_seconds, 1800)}
+        {number('max_attempts', t('Attempts'), defaults.max_attempts, 10)}
         <p className="text-ink-soft">
-          Only problems that can pass, such as a busy model, are tried again. If a worker
-          disappears, every step is started up to three times.
+          {t(
+            'Only problems that can pass, such as a busy model, are tried again. If a worker disappears, every step is started up to three times.',
+          )}
         </p>
       </div>
     </details>
@@ -225,7 +232,7 @@ function NumberInput({
       {...rest}
       optional
       value={text}
-      error={fits ? undefined : `Enter a whole number from 1 to ${most}.`}
+      error={fits ? undefined : t('Enter a whole number from 1 to {most}.', { most })}
       onChange={(next) => {
         setText(next)
         if (next === '') onChange(null)

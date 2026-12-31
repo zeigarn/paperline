@@ -3,7 +3,9 @@ import type { Schemas } from '../../api/client'
 import { useRuns } from '../../api/queries'
 import type { RunStatus } from '../../api/queries'
 import { durationBetween } from '../../format'
-import { RUN_LABELS, Status, lookOf } from '../../ui/Status'
+import { rich, t } from '../../i18n'
+import { fromServer } from '../../i18n/server'
+import { Status, lookOf, runLabel } from '../../ui/Status'
 import { Choice, Empty, ErrorNote, Loading, MoreButton, PageHead, Paper, Time } from '../../ui/kit'
 
 const FILTERS: RunStatus[] = ['running', 'waiting', 'succeeded', 'failed', 'cancelled']
@@ -16,16 +18,16 @@ export function RunList() {
 
   return (
     <>
-      <PageHead title="Runs">Every start of a workflow, newest first.</PageHead>
+      <PageHead title={t('Runs')}>{t('Every start of a workflow, newest first.')}</PageHead>
       <div className="mb-5">
         <Choice
-          label="Filter by status"
+          label={t('Filter by status')}
           value={status ?? 'all'}
           options={[
-            { value: 'all', label: 'All' },
+            { value: 'all', label: t('All') },
             ...FILTERS.map((item) => ({
               value: item,
-              label: RUN_LABELS[item] ?? lookOf(item).label,
+              label: runLabel(item) ?? lookOf(item).label,
             })),
           ]}
           onChange={(item) => setSearch(item === 'all' ? {} : { status: item })}
@@ -38,14 +40,12 @@ export function RunList() {
       ) : (
         <>
           {items.length === 0 ? (
-            <Empty title={status ? 'No run has this status' : 'Nothing has run yet'}>
-              {status ? (
-                'Choose another status to see more.'
-              ) : (
-                <>
-                  Open a <Link to="/workflows">workflow</Link> and start it.
-                </>
-              )}
+            <Empty title={status ? t('No run has this status') : t('Nothing has run yet')}>
+              {status
+                ? t('Choose another status to see more.')
+                : rich('Open a {workflow} and start it.', {
+                    workflow: <Link to="/workflows">{t('workflow')}</Link>,
+                  })}
             </Empty>
           ) : (
             <Paper>
@@ -71,18 +71,18 @@ export function RunTable({
       <table className="table table-rows">
         <thead>
           <tr>
-            <th scope="col">{showWorkflow ? 'Workflow' : 'Started'}</th>
-            <th scope="col">Status</th>
+            <th scope="col">{showWorkflow ? t('Workflow') : t('Started')}</th>
+            <th scope="col">{t('Status')}</th>
             <th scope="col" className="max-md:hidden">
-              Started by
+              {t('Started by')}
             </th>
             {showWorkflow && (
               <th scope="col" className="max-md:hidden">
-                Started
+                {t('Started')}
               </th>
             )}
             <th scope="col" className="number max-md:hidden">
-              Time to finish
+              {t('Time to finish')}
             </th>
           </tr>
         </thead>
@@ -98,7 +98,7 @@ export function RunTable({
                   {showWorkflow ? run.workflow.name : <Time value={run.created_at} />}
                 </Link>
                 <p className="text-small text-ink-soft">
-                  Version {run.version_number}
+                  {t('Version {number}', { number: run.version_number })}
                   {showWorkflow && (
                     <span className="md:hidden">
                       , <Time value={run.created_at} />
@@ -107,10 +107,10 @@ export function RunTable({
                 </p>
               </td>
               <td className="md:min-w-52">
-                <Status status={run.status} label={RUN_LABELS[run.status]} />
+                <Status status={run.status} label={runLabel(run.status)} />
                 {run.error_message && (
                   <p className="mt-1 max-w-[52ch] text-small text-ink-soft max-md:line-clamp-2">
-                    {run.error_message}
+                    {fromServer(run.error_message)}
                   </p>
                 )}
               </td>
@@ -123,7 +123,7 @@ export function RunTable({
               <td className="number whitespace-nowrap max-md:hidden">
                 {run.finished_at
                   ? durationBetween(run.created_at, run.finished_at)
-                  : 'Not finished'}
+                  : t('Not finished')}
               </td>
             </tr>
           ))}

@@ -1,15 +1,16 @@
+import { t } from '../../i18n'
 import { KindIcon } from '../../workflow/KindIcon'
-import { NODE_KINDS } from '../../workflow/nodeTypes'
+import { kindOf } from '../../workflow/nodeTypes'
 
 /** The kind of data that a dragged step carries. */
 export const STEP_TYPE = 'application/x-paperline-step'
 
-const GROUPS: [string, string[]][] = [
-  ['Start', ['trigger.manual', 'trigger.document']],
+const GROUPS = [
+  ['Start@kind', ['trigger.manual', 'trigger.document']],
   ['Read', ['document.read', 'ai.extract', 'ai.classify']],
   ['Decide', ['validate', 'branch', 'approval']],
   ['Act', ['record.save', 'webhook.send']],
-]
+] as const
 
 /** All step types. A click adds one after the selected step, dragging puts it anywhere. */
 export function Palette({
@@ -24,12 +25,11 @@ export function Palette({
   return (
     <div className="space-y-4">
       {GROUPS.map(([title, types]) => (
-        <section key={title} aria-label={title}>
-          <p className="mb-0.5 px-2 text-small text-ink-soft">{title}</p>
+        <section key={title} aria-label={t(title)}>
+          <p className="mb-0.5 px-2 text-small text-ink-soft">{t(title)}</p>
           <ul>
             {types.map((type) => {
-              const kind = NODE_KINDS[type]
-              if (!kind) return null
+              const kind = kindOf(type)
               const blocked = hasTrigger && type.startsWith('trigger.')
               return (
                 <li key={type}>
@@ -37,7 +37,7 @@ export function Palette({
                     type="button"
                     draggable={!blocked}
                     disabled={blocked}
-                    title={blocked ? 'A workflow has exactly one start.' : kind.description}
+                    title={blocked ? t('A workflow has exactly one start.') : kind.description}
                     onDragStart={(event) => {
                       event.dataTransfer.setData(STEP_TYPE, type)
                       event.dataTransfer.effectAllowed = 'copy'
@@ -50,7 +50,7 @@ export function Palette({
                       {kind.title}
                       {details && (
                         <span className="block font-normal text-ink-soft">
-                          {blocked ? 'A workflow has exactly one start.' : kind.description}
+                          {blocked ? t('A workflow has exactly one start.') : kind.description}
                         </span>
                       )}
                     </span>

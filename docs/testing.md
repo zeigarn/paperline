@@ -46,6 +46,10 @@ they run in other processes. The browser tests and the crash tests execute them.
 For the interface no coverage is measured. The number of browser tests counts each page five times,
 because the same checks run in light, dark and phone view, in Firefox and in WebKit.
 
+The Turkish interface came after this CI run. With it, on 31 December 2026 on a Mac (Apple M4) with
+Chrome 159 and without containers: 110 interface tests and 92 browser tests passed, 3 of them sign-ins.
+The Turkish pages are 32 of the 92. Firefox and WebKit were not part of this run.
+
 WebKit runs alone and with one test at a time. Beside the other browsers on the small machine of CI,
 two of its tests waited for a button until their time was over, probably because it did not draw any more. Alone, all of its tests passed
 five times in a row.
@@ -81,7 +85,8 @@ model is the limit.
 The browser tests open every important page as light, as dark and as phone view and check it with
 [axe](https://github.com/dequelabs/axe-core) for WCAG 2.2 A and AA. They also fail if a page can be
 scrolled to the side, or if the console shows an error. The light view is also checked in Firefox and in
-WebKit, the engine of Safari.
+WebKit, the engine of Safari. Two more projects check the same pages in Turkish in Chromium: light and wide,
+and dark on a phone.
 
 Another browser test starts a run and decides it with the keyboard only, in Chromium and Firefox. In Safari
 the Tab key stops at links only with Option or with a setting, and the test browser can do neither. So

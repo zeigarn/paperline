@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Schemas } from '../../api/client'
-import { count, formatDay, formatWeekday } from '../../format'
+import { count, formatDay, formatNumber, formatWeekday } from '../../format'
+import { lower, t } from '../../i18n'
 
 type Day = Schemas['Day']
 
@@ -13,6 +14,9 @@ const SERIES = [
 ] as const
 
 const totalOf = (day: Day) => SERIES.reduce((sum, { key }) => sum + day[key], 0)
+
+const dayAndDate = ({ day }: Day) =>
+  t('{weekday}, {date}', { weekday: formatWeekday(day), date: formatDay(day) })
 
 /** Round steps for the axis: 1, 2 or 5 times a power of ten, and at most four lines. */
 export function ticksFor(largest: number): number[] {
@@ -45,13 +49,13 @@ export function DailyChart({ days }: { days: Day[] }) {
         {shown.map(({ key, label, color }) => (
           <li key={key} className="flex items-center gap-2">
             <span aria-hidden className={`size-2.5 ${color}`} />
-            {label}
+            {t(label)}
           </li>
         ))}
       </ul>
       <div
         role="group"
-        aria-label="Runs per day. Use the arrow keys to read one day after the other."
+        aria-label={t('Runs per day. Use the arrow keys to read one day after the other.')}
         tabIndex={0}
         className="relative -m-2 grid grid-cols-[2rem_1fr] rounded-xl p-2"
         onKeyDown={(event) => {
@@ -71,7 +75,7 @@ export function DailyChart({ days }: { days: Day[] }) {
               className="absolute left-0 translate-y-1/2"
               style={{ bottom: `${(tick / top) * 100}%` }}
             >
-              {tick.toLocaleString('en-GB')}
+              {formatNumber(tick)}
             </span>
           ))}
         </div>
@@ -128,15 +132,13 @@ export function DailyChart({ days }: { days: Day[] }) {
               left: `clamp(5.5rem, calc(2rem + (100% - 2rem) * ${(active + 0.5) / days.length}), calc(100% - 5.5rem))`,
             }}
           >
-            <p className="font-semibold">
-              {formatWeekday(day.day)}, {formatDay(day.day)}
-            </p>
-            {totalOf(day) === 0 && <p className="text-ink-soft">No runs</p>}
+            <p className="font-semibold">{dayAndDate(day)}</p>
+            {totalOf(day) === 0 && <p className="text-ink-soft">{t('No runs')}</p>}
             {[...SERIES].reverse().map(({ key, label, color }) =>
               day[key] > 0 ? (
                 <p key={key} className="flex items-center gap-2">
                   <span className={`size-2.5 ${color}`} />
-                  <span className="flex-1 text-ink-soft">{label}</span>
+                  <span className="flex-1 text-ink-soft">{t(label)}</span>
                   <span className="font-medium tabular-nums">{day[key]}</span>
                 </p>
               ) : null,
@@ -145,10 +147,10 @@ export function DailyChart({ days }: { days: Day[] }) {
         )}
         <p aria-live="polite" className="sr-only">
           {day &&
-            `${formatWeekday(day.day)}, ${formatDay(day.day)}: ${
+            `${dayAndDate(day)}: ${
               SERIES.filter(({ key }) => day[key] > 0)
-                .map(({ key, label }) => `${day[key]} ${label.toLowerCase()}`)
-                .join(', ') || 'no runs'
+                .map(({ key, label }) => `${day[key]} ${lower(t(label))}`)
+                .join(', ') || t('no runs')
             }`}
         </p>
       </div>
@@ -164,18 +166,18 @@ export function DailyTable({ days }: { days: Day[] }) {
       className="max-h-72 overflow-y-auto"
       tabIndex={0}
       role="region"
-      aria-label="Runs per day as a table"
+      aria-label={t('Runs per day as a table')}
     >
       <table className="table">
         <caption className="sr-only">
-          {count(busy.length, 'day')} with runs, the latest first
+          {t('{days} with runs, the latest first', { days: count(busy.length, 'day') })}
         </caption>
         <thead>
           <tr>
-            <th scope="col">Day</th>
+            <th scope="col">{t('Day')}</th>
             {SERIES.map(({ key, label }) => (
               <th key={key} scope="col" className="number">
-                {label}
+                {t(label)}
               </th>
             ))}
           </tr>
@@ -183,7 +185,7 @@ export function DailyTable({ days }: { days: Day[] }) {
         <tbody>
           {busy.map((day) => (
             <tr key={day.day}>
-              <td>{formatDay(day.day)}</td>
+              <td className="whitespace-nowrap">{formatDay(day.day)}</td>
               {SERIES.map(({ key }) => (
                 <td key={key} className="number">
                   {day[key]}

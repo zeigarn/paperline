@@ -1,8 +1,10 @@
 import { ArrowDown, Check, LoaderCircle, Minus, UserRound, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { t, word } from '../i18n'
+import type { Text } from '../i18n'
 
 interface Look {
-  label: string
+  label: Text
   icon?: LucideIcon
   color: string
   turning?: boolean
@@ -32,7 +34,10 @@ const LOOKS: Record<string, Look> = {
 
 const UNKNOWN: Look = { label: 'Unknown', color: EMPTY }
 
-export const lookOf = (status: string) => LOOKS[status] ?? UNKNOWN
+export function lookOf(status: string): Omit<Look, 'label'> & { label: string } {
+  const look = LOOKS[status] ?? UNKNOWN
+  return { ...look, label: word(look.label) }
+}
 
 /**
  * What a step means for a person. For the engine a step has succeeded when it did its work, also if
@@ -52,7 +57,7 @@ export function outcomeOf(step: {
 }
 
 /** A run that has ended without an error. It may have ended with a "no". */
-export const RUN_LABELS: Record<string, string> = { succeeded: 'Finished' }
+export const runLabel = (status: string) => (status === 'succeeded' ? t('Finished') : undefined)
 
 export function StatusIcon({ status, size = 18 }: { status: string; size?: number }) {
   const { icon: Icon, color, turning } = lookOf(status)

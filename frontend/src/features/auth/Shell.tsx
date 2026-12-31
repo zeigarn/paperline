@@ -12,8 +12,10 @@ import {
 } from 'react-router'
 import { ApiError, client, send } from '../../api/client'
 import { useApprovals, useCan, useMe } from '../../api/queries'
+import { lower, t } from '../../i18n'
 import { PageBoundary } from '../../ui/PageBoundary'
 import { ErrorNote, Loading } from '../../ui/kit'
+import { ROLES } from '../settings/roles'
 import { Login } from './Login'
 
 /** Everything behind the login. */
@@ -40,7 +42,7 @@ export function Shell() {
         href="#content"
         className="sr-only z-50 rounded-control bg-ink px-5 py-2.5 text-sheet focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
-        Skip to the content
+        {t('Skip to the content')}
       </a>
       <Navigation name={me.data.display_name} roles={me.data.roles} />
       <main id="content" className="flex min-w-0 flex-1 flex-col">
@@ -85,29 +87,32 @@ function Navigation({ name, roles }: { name: string; roles: string[] }) {
         Paperline
       </NavLink>
       <nav
-        aria-label="Main"
+        aria-label={t('Main')}
         className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-rule bg-desk-deep px-1 pb-[env(safe-area-inset-bottom)] md:static md:justify-start md:gap-7 md:border-0 md:bg-transparent md:p-0"
       >
         {approver && (
           <Item
             to="/approvals"
             icon={UserRoundPen}
-            label="Approvals"
+            label={t('Approvals')}
             badge={waiting ? `${waiting}${more}` : ''}
           />
         )}
-        <Item to="/runs" icon={Play} label="Runs" />
-        <Item to="/workflows" icon={Workflow} label="Workflows" />
-        {reader && <Item to="/records" icon={Files} label="Records" />}
-        <Item to="/" icon={ChartNoAxesColumn} label="Overview" />
-        <Item to="/settings" icon={Settings} label="Settings" />
+        <Item to="/runs" icon={Play} label={t('Runs')} />
+        <Item to="/workflows" icon={Workflow} label={t('Workflows')} />
+        {reader && <Item to="/records" icon={Files} label={t('Records')} />}
+        <Item to="/" icon={ChartNoAxesColumn} label={t('Overview')} />
+        <Item to="/settings" icon={Settings} label={t('Settings')} />
       </nav>
       <div className="ml-auto flex min-w-0 items-center gap-5 max-lg:hidden">
         <p className="min-w-0 truncate">
-          {name}, <span className="text-ink-soft">{roles.join(', ')}</span>
+          {name},{' '}
+          <span className="text-ink-soft">
+            {roles.map((role) => lower(ROLES[role]?.label ?? role)).join(', ')}
+          </span>
         </p>
         <button type="button" className="button button-quiet px-0!" onClick={() => logout.mutate()}>
-          Sign out
+          {t('Sign out')}
         </button>
       </div>
     </header>
@@ -147,7 +152,7 @@ function Item({
       {badge && (
         <span className="text-ink max-md:absolute max-md:top-0.5 max-md:left-1/2 max-md:ml-3.5">
           {badge}
-          <span className="sr-only"> waiting for you</span>
+          <span className="sr-only"> {t('waiting for you')}</span>
         </span>
       )}
     </NavLink>

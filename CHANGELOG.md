@@ -3,6 +3,14 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), the versions follow
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- The interface in Turkish. The browser decides the language, and everybody can change it on the page
+  for signing in and in the settings. Names that people gave and values of documents stay as they are
+- A demo with Turkish names: `node tools/demo-tr.ts` in `frontend/`
+
 ## [1.0.1] - 2026-12-31
 
 Corrects the findings of a code review of 1.0.0, which was made with an AI tool. It also contains the new
@@ -82,5 +90,6 @@ The first release.
 - Docker Compose installation with demo data, backup and restore scripts
 - Tools that measure throughput and models
 
+[Unreleased]: https://github.com/zeigarn/paperline/compare/v1.0.1...HEAD
 [1.0.1]: https://github.com/zeigarn/paperline/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/zeigarn/paperline/releases/tag/v1.0.0

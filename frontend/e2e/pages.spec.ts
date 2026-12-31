@@ -40,7 +40,11 @@ const PAGES: {
 for (const { name, role, path, id, end = '' } of PAGES)
   test.describe(name, () => {
     test.use({ storageState: sessionOf(role) })
-    test('is accessible, fits the screen and reports no error', async ({ page, request }) => {
+    test('is accessible, fits the screen and reports no error', async ({
+      page,
+      request,
+      locale,
+    }) => {
       const problems: string[] = []
       page.on('console', (message) => {
         if (['error', 'warning'].includes(message.type())) problems.push(message.text())
@@ -49,7 +53,8 @@ for (const { name, role, path, id, end = '' } of PAGES)
 
       await page.goto(path + (id ? await first(request, id) : '') + end)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-      await expect(page.getByText(/^Loading/)).toHaveCount(0)
+      await expect(page.locator('html')).toHaveAttribute('lang', (locale ?? 'en').slice(0, 2))
+      await expect(page.getByText(/^Loading|yükleniyor$/)).toHaveCount(0)
 
       const wider = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

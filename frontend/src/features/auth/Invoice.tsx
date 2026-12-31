@@ -1,14 +1,17 @@
+import { formatAmount, formatDate } from '../../format'
+import { t, word } from '../../i18n'
+import type { Text } from '../../i18n'
 import { Marked } from '../../ui/Value'
 
-const LINES: [string, string][] = [
-  ['Recycled paper A4, 80 boxes', '1,640.00'],
-  ['Delivery', '45.50'],
+const LINES: [Text, number][] = [
+  ['Recycled paper A4, 80 boxes', 1640],
+  ['Delivery', 45.5],
 ]
 
-const VALUES: [string, string][] = [
-  ['Net amount', '1,685.50'],
-  ['VAT 22%', '370.81'],
-  ['Total in EUR', '2,056.31'],
+const VALUES: [Text, number][] = [
+  ['Net amount', 1685.5],
+  ['VAT 22%', 370.81],
+  ['Total in EUR', 2056.31],
 ]
 
 /** What the application does, in one picture: values are marked, then a person signs. */
@@ -24,7 +27,7 @@ export function Invoice() {
           <p className="text-small text-ink-soft">Via dei Tigli 14, 06100 Perugia</p>
         </div>
         <p className="text-right text-small text-ink-soft">
-          Invoice
+          {t('Invoice')}
           <span className="mt-0.5 block text-[0.9375rem] font-medium text-ink">
             <Marked turn={3}>2026/0147</Marked>
           </span>
@@ -32,32 +35,32 @@ export function Invoice() {
       </div>
       <dl className="mt-10 grid grid-cols-2 text-small">
         <div>
-          <dt className="text-ink-soft">Date</dt>
+          <dt className="text-ink-soft">{t('Date')}</dt>
           <dd className="mt-0.5 text-[0.9375rem] font-medium">
-            <Marked turn={5}>12 November 2026</Marked>
+            <Marked turn={5}>{formatDate('2026-11-12T12:00')}</Marked>
           </dd>
         </div>
         <div>
-          <dt className="text-ink-soft">Payable until</dt>
+          <dt className="text-ink-soft">{t('Payable until')}</dt>
           <dd className="mt-0.5 text-[0.9375rem] font-medium">
-            <Marked turn={7}>12 December 2026</Marked>
+            <Marked turn={7}>{formatDate('2026-12-12T12:00')}</Marked>
           </dd>
         </div>
       </dl>
       <ul className="mt-9 border-t border-rule">
         {LINES.map(([name, amount]) => (
           <li key={name} className="flex justify-between border-b border-rule py-2.5">
-            <span>{name}</span>
-            <span className="tabular-nums">{amount}</span>
+            <span>{word(name)}</span>
+            <span className="tabular-nums">{formatAmount(amount)}</span>
           </li>
         ))}
       </ul>
       <dl className="mt-4 ml-auto w-60 space-y-2">
         {VALUES.map(([name, amount], index) => (
           <div key={name} className="flex justify-between">
-            <dt className="text-ink-soft">{name}</dt>
+            <dt className="text-ink-soft">{word(name)}</dt>
             <dd className="font-medium tabular-nums">
-              <Marked turn={10 + index * 2}>{amount}</Marked>
+              <Marked turn={10 + index * 2}>{formatAmount(amount)}</Marked>
             </dd>
           </div>
         ))}
@@ -71,7 +74,7 @@ export function Invoice() {
           />
         </svg>
         <p className="border-t border-rule-strong pt-1.5 font-sans text-small text-ink-soft">
-          Approved by Alba Approver
+          {t('Approved by Alba Approver')}
         </p>
       </div>
     </div>

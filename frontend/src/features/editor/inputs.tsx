@@ -2,6 +2,8 @@
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { t, word } from '../../i18n'
+import type { Text } from '../../i18n'
 import { isRef, outputsOf, slug, stepsBefore } from '../../workflow/edit'
 import type { Draft } from '../../workflow/edit'
 import type { Ref, ScalarValue } from '../../workflow/config'
@@ -152,8 +154,10 @@ function Sources({ graph, step, current }: Where & { current: string }) {
     current === '' || groups.some((group) => group.outputs.some((item) => item.ref === current))
   return (
     <>
-      <option value="">Choose a value</option>
-      {!isKnown && <option value={current}>Not available here: {current}</option>}
+      <option value="">{t('Choose a value')}</option>
+      {!isKnown && (
+        <option value={current}>{t('Not available here: {name}', { name: current })}</option>
+      )}
       {groups
         .filter((group) => group.outputs.length > 0)
         .map(({ node, outputs }) => (
@@ -218,13 +222,13 @@ export function ValueInput({
             }
           >
             <Sources graph={graph} step={step} current={current} />
-            <option value={FIXED}>Fixed text</option>
+            <option value={FIXED}>{t('Fixed text')}</option>
           </select>
         )}
       </Field>
       {fixed && (
         <input
-          aria-label={`Fixed text for ${common.label}`}
+          aria-label={t('Fixed text for {name}', { name: common.label })}
           className="input"
           value={String(value ?? '')}
           onChange={(event) => onChange(event.target.value)}
@@ -251,7 +255,7 @@ export function ListInput<Item>({
 }: {
   title: string
   /** What one item is called, for example "field". */
-  one: string
+  one: Text
   items: Item[]
   summary: (item: Item) => string
   create: () => Item
@@ -273,7 +277,7 @@ export function ListInput<Item>({
       {error && <p className="mb-2 font-medium text-bad">{error}</p>}
       <ol className="space-y-1.5">
         {items.map((item, index) => {
-          const name = `${one} ${index + 1}`
+          const name = `${word(one)} ${index + 1}`
           return (
             <li key={index} className="rounded-control bg-well">
               <div className="flex items-start gap-1 px-1.5 py-1">
@@ -292,21 +296,21 @@ export function ListInput<Item>({
                 </button>
                 <span className="flex shrink-0">
                   <IconButton
-                    label={`Move ${name} up`}
+                    label={t('Move {name} up', { name })}
                     disabled={index === 0}
                     onClick={() => move(index, index - 1)}
                   >
                     <ArrowUp size={16} aria-hidden />
                   </IconButton>
                   <IconButton
-                    label={`Move ${name} down`}
+                    label={t('Move {name} down', { name })}
                     disabled={index === items.length - 1}
                     onClick={() => move(index, index + 1)}
                   >
                     <ArrowDown size={16} aria-hidden />
                   </IconButton>
                   <IconButton
-                    label={`Remove ${name}`}
+                    label={t('Remove {name}', { name })}
                     onClick={() => {
                       onChange(
                         items.filter((_, other) => other !== index),
@@ -337,7 +341,7 @@ export function ListInput<Item>({
         }}
       >
         <Plus size={16} aria-hidden />
-        Add {one}
+        {t('Add {name}', { name: word(one) })}
       </Button>
     </fieldset>
   )

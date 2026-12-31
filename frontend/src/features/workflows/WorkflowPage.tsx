@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router'
 import { client, fieldErrors, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { useCan, useRuns, useVersion, useVersions, useWorkflow } from '../../api/queries'
+import { t } from '../../i18n'
 import {
   Button,
   Dialog,
@@ -50,17 +51,17 @@ function WorkflowView({ workflow }: { workflow: Workflow }) {
         title={workflow.name}
         actions={
           <>
-            {canEdit && <Button onClick={() => setOpen('details')}>Name and archive</Button>}
+            {canEdit && <Button onClick={() => setOpen('details')}>{t('Name and archive')}</Button>}
             {canEdit && (
               <Link to={`/workflows/${workflow.id}/edit`} className="button">
                 <PencilLine size={16} aria-hidden />
-                Edit draft
+                {t('Edit draft')}
               </Link>
             )}
             {canStart && (
               <Button tone="primary" onClick={() => setOpen('start')}>
                 <Play size={16} aria-hidden />
-                Start
+                {t('Start')}
               </Button>
             )}
           </>
@@ -69,13 +70,13 @@ function WorkflowView({ workflow }: { workflow: Workflow }) {
         {workflow.description && <p>{workflow.description}</p>}
         <p>
           {publication(workflow)}
-          {workflow.archived && '. This workflow is archived and cannot be started.'}
+          {workflow.archived && `. ${t('This workflow is archived and cannot be started.')}`}
         </p>
       </PageHead>
       <div className="grid items-start gap-x-14 gap-y-10 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="runs-title" className="min-w-0">
           <h2 id="runs-title" className="mb-4">
-            Runs
+            {t('Runs')}
           </h2>
           {runs.isPending ? (
             <Loading what="runs" />
@@ -84,7 +85,7 @@ function WorkflowView({ workflow }: { workflow: Workflow }) {
           ) : (
             <>
               {items.length === 0 ? (
-                <Empty title="This workflow has not run yet" />
+                <Empty title={t('This workflow has not run yet')} />
               ) : (
                 <Paper>
                   <RunTable runs={items} showWorkflow={false} />
@@ -118,7 +119,7 @@ function Versions({
   return (
     <section aria-labelledby="versions-title">
       <h2 id="versions-title" className="mb-2">
-        Published versions
+        {t('Published versions')}
       </h2>
       <div>
         {versions.isPending ? (
@@ -126,7 +127,9 @@ function Versions({
         ) : versions.isError ? (
           <ErrorNote error={versions.error} />
         ) : versions.data.length === 0 ? (
-          <Empty title="Nothing is published">An administrator publishes the draft.</Empty>
+          <Empty title={t('Nothing is published')}>
+            {t('An administrator publishes the draft.')}
+          </Empty>
         ) : (
           <ol className="-mx-3 max-h-80 space-y-0.5 overflow-y-auto">
             {versions.data.map((version) => (
@@ -137,7 +140,9 @@ function Versions({
                   onClick={() => choose(version.version_number)}
                   className="w-full cursor-pointer border-l-2 border-transparent px-3 py-2 text-left hover:bg-well aria-pressed:border-current"
                 >
-                  <span className="font-medium">Version {version.version_number}</span>
+                  <span className="font-medium">
+                    {t('Version {number}', { number: version.version_number })}
+                  </span>
                   <span className="block text-small text-ink-soft">
                     {version.published_by.display_name}, <Time value={version.created_at} />
                   </span>
@@ -161,7 +166,7 @@ function Steps({ workflowId, number }: { workflowId: string; number: number }) {
   return (
     <section aria-labelledby="steps-title">
       <h2 id="steps-title" className="mb-3">
-        Steps of version {number}
+        {t('Steps of version {number}', { number })}
       </h2>
       <ol className="space-y-4">
         {inOrder(graph).map((node) => {
@@ -208,17 +213,17 @@ function DetailsDialog({ workflow, onClose }: { workflow: Workflow; onClose: () 
       void queries.invalidateQueries({ queryKey: ['workflows'] })
       notify(
         body.archived === true
-          ? 'Archived'
+          ? t('Archived')
           : body.archived === false
-            ? 'Restored'
-            : 'Changes saved',
+            ? t('Restored')
+            : t('Changes saved'),
       )
       onClose()
     },
   })
   const errors = fieldErrors(save.error)
   return (
-    <Dialog title="Name and archive" onClose={onClose}>
+    <Dialog title={t('Name and archive')} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(event) => {
@@ -227,7 +232,7 @@ function DetailsDialog({ workflow, onClose }: { workflow: Workflow; onClose: () 
         }}
       >
         {save.isError && <ErrorNote error={save.error} />}
-        <Field label="Name" error={errors.name}>
+        <Field label={t('Name')} error={errors.name}>
           {(props) => (
             <input
               {...props}
@@ -239,7 +244,7 @@ function DetailsDialog({ workflow, onClose }: { workflow: Workflow; onClose: () 
             />
           )}
         </Field>
-        <Field label="Description" optional error={errors.description}>
+        <Field label={t('Description')} optional error={errors.description}>
           {(props) => (
             <textarea
               {...props}
@@ -257,15 +262,15 @@ function DetailsDialog({ workflow, onClose }: { workflow: Workflow; onClose: () 
             disabled={save.isPending}
             onClick={() => save.mutate({ archived: !workflow.archived })}
           >
-            {workflow.archived ? 'Restore' : 'Archive'}
+            {workflow.archived ? t('Restore') : t('Archive')}
           </Button>
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={onClose}>{t('Close')}</Button>
           <Button type="submit" tone="primary" busy={save.isPending}>
-            Save changes
+            {t('Save changes')}
           </Button>
         </div>
         <p className="text-small text-ink-soft">
-          An archived workflow cannot be started. Its runs and versions stay.
+          {t('An archived workflow cannot be started. Its runs and versions stay.')}
         </p>
       </form>
     </Dialog>

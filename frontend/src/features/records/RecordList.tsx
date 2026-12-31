@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { client, send } from '../../api/client'
 import { useRecords } from '../../api/queries'
 import { humanise } from '../../format'
+import { t } from '../../i18n'
 import { Value } from '../../ui/Value'
 import { Choice, Empty, ErrorNote, Loading, MoreButton, PageHead, Paper, Time } from '../../ui/kit'
 
@@ -17,20 +18,22 @@ export function RecordList() {
 
   return (
     <>
-      <PageHead title="Records">What the workflows saved. Each record links to its run.</PageHead>
+      <PageHead title={t('Records')}>
+        {t('What the workflows saved. Each record links to its run.')}
+      </PageHead>
       {collections.isPending ? (
         <Loading what="records" />
       ) : collections.isError ? (
         <ErrorNote error={collections.error} retry={() => void collections.refetch()} />
       ) : chosen === undefined ? (
-        <Empty title="There are no records yet">
-          Add the step “Save record” to a workflow to collect its results here.
+        <Empty title={t('There are no records yet')}>
+          {t('Add the step “Save record” to a workflow to collect its results here.')}
         </Empty>
       ) : (
         <>
           <div className="mb-5">
             <Choice
-              label="Collection"
+              label={t('Collection')}
               value={chosen}
               options={names.map((name) => ({ value: name, label: humanise(name) }))}
               onChange={(name) => setSearch({ collection: name })}
@@ -75,11 +78,11 @@ function RecordTable({ collection }: { collection: string }) {
   return (
     <>
       <Paper>
-        <div className="-mx-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Records">
+        <div className="-mx-3 overflow-x-auto" tabIndex={0} role="region" aria-label={t('Records')}>
           <table className="table table-rows">
             <thead>
               <tr>
-                <th scope="col">Saved</th>
+                <th scope="col">{t('Saved')}</th>
                 {columns.map((column) => (
                   <th key={column} scope="col">
                     {humanise(column)}

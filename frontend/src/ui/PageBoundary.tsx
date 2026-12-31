@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import type { ReactNode } from 'react'
+import { t } from '../i18n'
 import { Button, Notice } from './kit'
 
 /**
@@ -19,10 +20,10 @@ export class PageBoundary extends Component<{ children: ReactNode }, { failed: b
       <div role="alert" className="p-6 md:p-10">
         <Notice tone="bad">
           <p className="mb-3">
-            This page could not be shown. Paperline may have been updated in the meantime.
+            {t('This page could not be shown. Paperline may have been updated in the meantime.')}
           </p>
           {/* A part that failed to load stays failed until the whole page is loaded again. */}
-          <Button onClick={() => window.location.reload()}>Load it again</Button>
+          <Button onClick={() => window.location.reload()}>{t('Load it again')}</Button>
         </Notice>
       </div>
     )

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { client, fieldErrors, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { useVersion } from '../../api/queries'
+import { numberHint, t } from '../../i18n'
 import { Button, Dialog, ErrorNote, Field, Loading, Notice } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
 import type { InputField } from '../../workflow/config'
@@ -21,7 +22,7 @@ export function StartDialog({
 }) {
   const version = useVersion(workflow.id, workflow.latest_version)
   return (
-    <Dialog title={`Start “${workflow.name}”`} onClose={onClose}>
+    <Dialog title={t('Start “{name}”', { name: workflow.name })} onClose={onClose}>
       {version.isError ? (
         <ErrorNote error={version.error} />
       ) : version.isPending ? (
@@ -94,7 +95,7 @@ function StartForm({
     },
     onSuccess: (run) => {
       if (run === null) return
-      notify('Run started')
+      notify(t('Run started'))
       void queries.invalidateQueries({ queryKey: ['runs'] })
       void navigate(`/runs/${run.id}`)
     },
@@ -114,8 +115,8 @@ function StartForm({
       {start.isError && !known && <ErrorNote error={start.error} />}
       {needsDocument && (
         <Field
-          label="Document"
-          hint="A PDF with a text layer, or a text file. At most 10 MB."
+          label={t('Document')}
+          hint={t('A PDF with a text layer, or a text file. At most 10 MB.')}
           error={errors.document_id}
         >
           {(props) => (
@@ -147,13 +148,13 @@ function StartForm({
           <Notice tone="person">
             <EarlierRuns
               runs={earlier}
-              one="This file was already used in another run"
-              many="This file was already used in other runs"
+              one={t('This file was already used in another run')}
+              many={t('This file was already used in other runs')}
             />
           </Notice>
         </div>
       )}
-      {!needsDocument && fields.length === 0 && <p>This workflow needs no input.</p>}
+      {!needsDocument && fields.length === 0 && <p>{t('This workflow needs no input.')}</p>}
       <div className="flex flex-wrap justify-end gap-2 pt-1">
         {examples.length > 0 && (
           <Button
@@ -166,12 +167,12 @@ function StartForm({
               }))
             }
           >
-            Fill in the example
+            {t('Fill in the example')}
           </Button>
         )}
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose}>{t('Close')}</Button>
         <Button type="submit" tone="primary" busy={start.isPending}>
-          {earlier.length > 0 ? 'Start anyway' : 'Start run'}
+          {earlier.length > 0 ? t('Start anyway') : t('Start run')}
         </Button>
       </div>
     </form>
@@ -203,7 +204,12 @@ function InputControl({
     )
   const text = typeof value === 'string' ? value : ''
   return (
-    <Field label={field.label} optional={field.required === false} error={error}>
+    <Field
+      label={field.label}
+      hint={field.type === 'decimal' ? numberHint() : undefined}
+      optional={field.required === false}
+      error={error}
+    >
       {(props) =>
         field.multiline ? (
           <textarea

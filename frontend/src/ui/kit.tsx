@@ -4,6 +4,8 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { NavigationType, useNavigationType } from 'react-router'
 import { ApiError, messageOf } from '../api/client'
 import { formatDateTime, formatFull } from '../format'
+import { t, word } from '../i18n'
+import type { Text } from '../i18n'
 
 type Tone = 'primary' | 'sign' | 'danger' | 'quiet'
 
@@ -76,11 +78,11 @@ export function PageHead({
   )
 }
 
-export function Loading({ what }: { what: string }) {
+export function Loading({ what }: { what: Text }) {
   return (
     <p role="status" className="flex items-center gap-2 py-10 text-ink-soft">
       <LoaderCircle size={18} className="turning" aria-hidden />
-      Loading {what}
+      {t('Loading {what}', { what: word(what) })}
     </p>
   )
 }
@@ -95,7 +97,7 @@ export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void
     >
       <AlertTriangle size={18} className="shrink-0 text-bad" aria-hidden />
       <p className="min-w-0 flex-1">{messageOf(error)}</p>
-      {retry && !final && <Button onClick={retry}>Try again</Button>}
+      {retry && !final && <Button onClick={retry}>{t('Try again')}</Button>}
     </div>
   )
 }
@@ -190,7 +192,7 @@ export function Field({ label, hint, error, optional, children }: FieldProps) {
     <div>
       <label htmlFor={id} className="mb-1.5 block">
         {label}
-        {optional && <span className="font-normal text-ink-soft"> (optional)</span>}
+        {optional && <span className="font-normal text-ink-soft"> {t('(optional)')}</span>}
       </label>
       {children({
         id,
@@ -255,7 +257,7 @@ export function Dialog({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={t('Close')}
           className="icon-button -mt-1 -mr-1.5"
         >
           <X size={17} strokeWidth={2.4} aria-hidden />
@@ -275,7 +277,7 @@ export function MoreButton({
   return (
     <div className="mt-4 text-center">
       <Button busy={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
-        Show more
+        {t('Show more')}
       </Button>
     </div>
   )

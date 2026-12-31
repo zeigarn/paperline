@@ -13,30 +13,32 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { Schemas } from '../api/client'
+import { word } from '../i18n'
+import type { Text } from '../i18n'
 import type { Case } from './config'
 
 export type Graph = Schemas['Graph']
 export type GraphNode = Schemas['Node']
 
-export interface NodeKind {
-  title: string
+interface NodeKind<Words> {
+  title: Words
   icon: LucideIcon
   /** Who acts in this step. */
-  actor: string
-  description: string
+  actor: Words
+  description: Words
 }
 
-export const NODE_KINDS: Record<string, NodeKind> = {
+export const NODE_KINDS: Record<string, NodeKind<Text>> = {
   'trigger.manual': {
     title: 'Manual start',
     icon: MousePointerClick,
-    actor: 'Start',
+    actor: 'Start@kind',
     description: 'Somebody fills in a form.',
   },
   'trigger.document': {
     title: 'Document upload',
     icon: FileInput,
-    actor: 'Start',
+    actor: 'Start@kind',
     description: 'Starts with a PDF or text file.',
   },
   'document.read': {
@@ -89,13 +91,16 @@ export const NODE_KINDS: Record<string, NodeKind> = {
   },
 }
 
-const UNKNOWN: NodeKind = { title: 'Unknown step', icon: CircleHelp, actor: '', description: '' }
-
-export const kindOf = (type: string): NodeKind => NODE_KINDS[type] ?? UNKNOWN
+export function kindOf(type: string): NodeKind<string> {
+  const kind = NODE_KINDS[type]
+  if (!kind) return { title: word('Unknown step'), icon: CircleHelp, actor: '', description: '' }
+  const { icon, title, actor, description } = kind
+  return { icon, title: word(title), actor: word(actor), description: word(description) }
+}
 export const isAi = (type: string) => type.startsWith('ai.')
 export const isTrigger = (type: string) => type.startsWith('trigger.')
 
-const PORT_LABELS: Record<string, string> = {
+const PORT_LABELS: Record<string, Text> = {
   out: 'Next',
   unresolved: 'No usable answer',
   valid: 'All checks pass',
@@ -129,7 +134,8 @@ export function portsOf(node: Pick<GraphNode, 'type' | 'config'>): string[] {
 
 export function portLabel(node: Pick<GraphNode, 'config'>, port: string): string {
   const named = casesOf(node).find((item) => item.name === port)
-  return named?.label ?? PORT_LABELS[port] ?? port
+  const known = PORT_LABELS[port]
+  return named?.label ?? (known ? word(known) : port)
 }
 
 /** Steps in the order in which they can run, for lists. Works for incomplete graphs too. */

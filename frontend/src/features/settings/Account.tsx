@@ -3,6 +3,8 @@ import { LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { client, fieldErrors, send } from '../../api/client'
 import { useMe } from '../../api/queries'
+import { each, t } from '../../i18n'
+import { LanguageChoice } from '../../ui/LanguageChoice'
 import { APPEARANCES, readAppearance, saveAppearance } from '../../ui/appearance'
 import { Button, Choice, ErrorNote, Field } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
@@ -10,7 +12,7 @@ import { useLogout } from '../auth/Shell'
 import { ROLES } from './roles'
 import { Section } from './Section'
 
-const LABELS = { system: 'Like the system', light: 'Light', dark: 'Dark' }
+const LABELS = { system: 'Like the system', light: 'Light', dark: 'Dark' } as const
 
 export function Account() {
   const me = useMe().data
@@ -19,7 +21,7 @@ export function Account() {
   if (!me) return null
   return (
     <div className="max-w-4xl">
-      <Section title="You" note={me.email}>
+      <Section title={t('You')} note={me.email}>
         <p className="text-[1.0625rem] font-semibold">{me.display_name}</p>
         <ul className="mt-2 space-y-1.5">
           {me.roles.map((role) => (
@@ -31,21 +33,27 @@ export function Account() {
         </ul>
         <Button className="mt-5" busy={logout.isPending} onClick={() => logout.mutate()}>
           <LogOut size={16} aria-hidden />
-          Sign out
+          {t('Sign out')}
         </Button>
       </Section>
-      <Section title="Appearance" note="Saved in this browser.">
+      <Section title={t('Appearance')} note={t('Saved in this browser.')}>
         <Choice
-          label="Appearance"
+          label={t('Appearance')}
           value={appearance}
-          options={APPEARANCES.map((value) => ({ value, label: LABELS[value] }))}
+          options={APPEARANCES.map((value) => ({ value, label: each(LABELS)[value] }))}
           onChange={(value) => {
             saveAppearance(value)
             setAppearance(value)
           }}
         />
       </Section>
-      <Section title="Password" note="A new password ends your sessions on all other devices.">
+      <Section title={t('Language')} note={t('Saved in this browser.')}>
+        <LanguageChoice />
+      </Section>
+      <Section
+        title={t('Password')}
+        note={t('A new password ends your sessions on all other devices.')}
+      >
         <PasswordForm />
       </Section>
     </div>
@@ -66,7 +74,7 @@ function PasswordForm() {
     onSuccess: () => {
       setCurrent('')
       setNext('')
-      notify('Password changed')
+      notify(t('Password changed'))
     },
   })
   const errors = fieldErrors(change.error)
@@ -79,7 +87,7 @@ function PasswordForm() {
       }}
     >
       {change.isError && !errors.new_password && <ErrorNote error={change.error} />}
-      <Field label="Current password">
+      <Field label={t('Current password')}>
         {(props) => (
           <input
             {...props}
@@ -92,7 +100,11 @@ function PasswordForm() {
           />
         )}
       </Field>
-      <Field label="New password" hint="At least 12 characters." error={errors.new_password}>
+      <Field
+        label={t('New password')}
+        hint={t('At least 12 characters.')}
+        error={errors.new_password}
+      >
         {(props) => (
           <input
             {...props}
@@ -106,7 +118,7 @@ function PasswordForm() {
         )}
       </Field>
       <Button type="submit" busy={change.isPending}>
-        Change password
+        {t('Change password')}
       </Button>
     </form>
   )

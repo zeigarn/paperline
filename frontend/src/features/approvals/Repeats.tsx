@@ -1,18 +1,17 @@
 import { TriangleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Schemas } from '../../api/client'
-import { count } from '../../format'
+import { count, joinWords } from '../../format'
+import { rich, t } from '../../i18n'
 import { Notice, Time } from '../../ui/kit'
 
 type Approval = Schemas['ApprovalDetail']
 type Similar = Schemas['SimilarRequest']
 
-const inWords = (words: string[]) =>
-  words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
-
 /** The names of the values that identify the case, for example "Supplier and Invoice number". */
 const caseOf = ({ fields, unique_by }: Approval) =>
-  inWords(
+  joinWords(
     fields.filter((field) => unique_by.includes(field.key)).map((field) => `“${field.label}”`),
   )
 
@@ -34,11 +33,13 @@ export function EarlierApprovals({ approval }: { approval: Approval }) {
         <h2 id="earlier" className="flex items-start gap-2.5 text-[1.1875rem]">
           <TriangleAlert size={20} className="mt-1 shrink-0 text-bad" aria-hidden />
           {times === 1
-            ? 'This was already approved once'
-            : `This was already approved ${count(times, 'time')}`}
+            ? t('This was already approved once')
+            : t('This was already approved {times}', { times: count(times, 'time') })}
         </h2>
         <List items={items} approval={approval} />
-        <p className="mt-2">Approve it again only if it really has to happen a second time.</p>
+        <p className="mt-2">
+          {t('Approve it again only if it really has to happen a second time.')}
+        </p>
       </Notice>
     </section>
   )
@@ -52,15 +53,20 @@ export function OtherRequests({ approval }: { approval: Approval }) {
   if (items.length === 0 && !incomplete) return null
   return (
     <div>
-      <h3>Other requests for the same case</h3>
+      <h3>{t('Other requests for the same case')}</h3>
       <List items={items} approval={approval} />
       {incomplete && (
         <p className="mt-1">
-          {caseOf(approval)} {approval.unique_by.length === 1 ? 'has' : 'have'} to be known to find
-          them, and a value is missing.{' '}
+          {approval.unique_by.length === 1
+            ? t('{case} has to be known to find them, and a value is missing.', {
+                case: caseOf(approval),
+              })
+            : t('{case} have to be known to find them, and a value is missing.', {
+                case: caseOf(approval),
+              })}{' '}
           {approval.document
-            ? 'Only requests with exactly the same file were searched.'
-            : 'Nothing was compared.'}
+            ? t('Only requests with exactly the same file were searched.')
+            : t('Nothing was compared.')}
         </p>
       )}
     </div>
@@ -73,9 +79,8 @@ function List({ items, approval }: { items: Similar[]; approval: Approval }) {
       {items.map((item) => (
         <li key={item.approval_id}>
           <p>
-            {sameness(item, approval)} {decision(item)}{' '}
-            <Time value={item.decided_at ?? item.created_at} />. {effectOf(item)}{' '}
-            <Link to={`/runs/${item.run_id}`}>See this run</Link>
+            {sameness(item, approval)} {decision(item)} {effectOf(item)}{' '}
+            <Link to={`/runs/${item.run_id}`}>{t('See this run')}</Link>
           </p>
         </li>
       ))}
@@ -84,21 +89,30 @@ function List({ items, approval }: { items: Similar[]; approval: Approval }) {
 }
 
 function sameness(item: Similar, approval: Approval): string {
-  if (item.same_document && item.same_values) return `Same file and same ${caseOf(approval)}:`
-  return item.same_document ? 'Same file:' : `Another file with the same ${caseOf(approval)}:`
+  if (item.same_document && item.same_values)
+    return t('Same file and same {case}:', { case: caseOf(approval) })
+  return item.same_document
+    ? t('Same file:')
+    : t('Another file with the same {case}:', { case: caseOf(approval) })
 }
 
-function decision({ status, decided_by: person }: Similar): string {
-  if (status === 'pending') return 'waiting for a decision since'
-  return `${status} by ${person?.display_name ?? 'somebody'},`
+function decision(item: Similar): ReactNode {
+  const time = <Time value={item.decided_at ?? item.created_at} />
+  if (item.status === 'pending') return rich('waiting for a decision since {time}.', { time })
+  const name = item.decided_by?.display_name ?? t('somebody')
+  return item.status === 'approved'
+    ? rich('approved by {name}, {time}.', { name, time })
+    : rich('rejected by {name}, {time}.', { name, time })
 }
 
 function effectOf({ status, effects, needs_confirmation: active }: Similar): string {
   if (status !== 'approved') return ''
   const words = []
-  if (effects.includes('saved')) words.push('were saved')
-  if (effects.includes('sent')) words.push('were sent')
-  if (effects.includes('may_be_sent')) words.push('may have been sent')
-  if (words.length > 0) return `Its values ${inWords(words)}.`
-  return active ? 'Its run has not saved or sent them so far.' : 'Its run ended without any effect.'
+  if (effects.includes('saved')) words.push(t('were saved'))
+  if (effects.includes('sent')) words.push(t('were sent'))
+  if (effects.includes('may_be_sent')) words.push(t('may have been sent'))
+  if (words.length > 0) return t('Its values {effects}.', { effects: joinWords(words) })
+  return active
+    ? t('Its run has not saved or sent them so far.')
+    : t('Its run ended without any effect.')
 }

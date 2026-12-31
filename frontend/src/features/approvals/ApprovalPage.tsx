@@ -7,6 +7,8 @@ import { ApiError, client, fieldErrors, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { useApproval } from '../../api/queries'
 import { humanise } from '../../format'
+import { rich, t } from '../../i18n'
+import { ALL_PASSED, fromChecks } from '../../i18n/server'
 import { Status } from '../../ui/Status'
 import { Marked, Values } from '../../ui/Value'
 import { Button, Choice, ErrorNote, Field, Loading, Notice, PageHead, Time } from '../../ui/kit'
@@ -26,6 +28,14 @@ export function ApprovalPage() {
     return <ErrorNote error={approval.error} retry={() => void approval.refetch()} />
   return <ApprovalView approval={approval.data} reload={() => void approval.refetch()} />
 }
+
+/** Only the sentences of the rules can be in Turkish. A value of a document stays as it is. */
+const shown = (field: Approval['fields'][number]) =>
+  !field.from_ai &&
+  typeof field.value === 'string' &&
+  (field.failed_check || field.value === ALL_PASSED)
+    ? fromChecks(field.value)
+    : field.value
 
 const isPdf = (document: Schemas['DocumentOut']) => document.media_type === 'application/pdf'
 
@@ -59,10 +69,13 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
       <PageHead title={approval.step} dense>
         <p className="flex flex-wrap gap-x-5 gap-y-1">
           <span>
-            {approval.workflow.name}, started by {approval.started_by.display_name},{' '}
-            <Time value={approval.created_at} />
+            {rich('{workflow}, started by {name}, {time}', {
+              workflow: approval.workflow.name,
+              name: approval.started_by.display_name,
+              time: <Time value={approval.created_at} />,
+            })}
           </span>
-          <Link to={`/runs/${approval.run_id}`}>See the run</Link>
+          <Link to={`/runs/${approval.run_id}`}>{t('See the run')}</Link>
         </p>
       </PageHead>
       <EarlierApprovals approval={approval} />
@@ -81,43 +94,49 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
         )}
         <section aria-labelledby="values" className="order-first min-w-0 xl:order-none">
           <h2 id="values" className="xl:leading-10">
-            Values to decide about
+            {t('Values to decide about')}
           </h2>
           {approval.instructions && <p className="mt-1">{approval.instructions}</p>}
           <p className="mt-1.5 text-small text-ink-soft">
             {proposed.size > 0 && (
               <>
-                <Marked>Marked values</Marked> are proposals of a model.{' '}
+                {rich('{values} are proposals of a model.', {
+                  values: <Marked>{t('Marked values')}</Marked>,
+                })}{' '}
               </>
             )}
             {linked && (
-              <span className="max-xl:hidden">Lines lead to the same words in the document. </span>
+              <span className="max-xl:hidden">
+                {t('Lines lead to the same words in the document.')}{' '}
+              </span>
             )}
-            {document && 'Nobody has checked whether the document itself is right.'}
+            {document && t('Nobody has checked whether the document itself is right.')}
           </p>
           <div className="mt-3">
             <Values
               dense
-              values={Object.fromEntries(fields.map((field) => [field.key, field.value]))}
+              values={Object.fromEntries(fields.map((field) => [field.key, shown(field)]))}
               labels={Object.fromEntries(fields.map((field) => [field.key, field.label]))}
               proposed={(key) => proposed.has(key)}
               wrong={(key) => failed.has(key)}
-              note={(key) => (derived.has(key) ? 'Follows from marked values' : undefined)}
+              note={(key) => (derived.has(key) ? t('Follows from marked values') : undefined)}
             />
           </div>
           <div className="mt-5 space-y-5">
             <OtherRequests approval={approval} />
             {open && (
               <>
-                <Consequences title="After an approval" items={approval.consequences} />
+                <Consequences title={t('After an approval')} items={approval.consequences} />
                 <Consequences
-                  title="After a rejection"
+                  title={t('After a rejection')}
                   items={approval.consequences_of_rejection}
                 />
               </>
             )}
             {open && !approval.can_decide && (
-              <Notice tone="person">You started this run, so somebody else has to decide.</Notice>
+              <Notice tone="person">
+                {t('You started this run, so somebody else has to decide.')}
+              </Notice>
             )}
             {!open && <Outcome approval={approval} />}
           </div>
@@ -138,7 +157,7 @@ function Consequences({ title, items }: { title: string; items: Approval['conseq
   return (
     <div>
       <h3>{title}</h3>
-      {items.length === 0 && <p className="mt-1">Nothing is saved and nothing is sent.</p>}
+      {items.length === 0 && <p className="mt-1">{t('Nothing is saved and nothing is sent.')}</p>}
       <ul className="mt-1 space-y-0.5">
         {items.map((item) => (
           <li key={item.step} className="flex gap-2.5">
@@ -149,8 +168,11 @@ function Consequences({ title, items }: { title: string; items: Approval['conseq
             )}
             <span className="min-w-0 wrap-anywhere">
               {item.kind === 'webhook'
-                ? `“${item.step}” sends values to ${item.target}`
-                : `“${item.step}” saves values in ${humanise(item.target)}`}
+                ? t('“{step}” sends values to {target}', { step: item.step, target: item.target })
+                : t('“{step}” saves values in {collection}', {
+                    step: item.step,
+                    collection: humanise(item.target),
+                  })}
             </span>
           </li>
         ))}
@@ -166,16 +188,19 @@ function Outcome({ approval }: { approval: Approval }) {
         <Status status={approval.status} />
         {approval.decided_by && approval.decided_at && (
           <span>
-            by {approval.decided_by.display_name}, <Time value={approval.decided_at} />
+            {rich('by {name}, {time}', {
+              name: approval.decided_by.display_name,
+              time: <Time value={approval.decided_at} />,
+            })}
           </span>
         )}
         <Link to="/approvals" className="ml-auto">
-          Open requests
+          {t('Open requests')}
         </Link>
       </p>
       {approval.comment && <p className="mt-1.5 whitespace-pre-wrap">{approval.comment}</p>}
       {approval.status === 'cancelled' && (
-        <p className="mt-1.5">The run ended before somebody decided.</p>
+        <p className="mt-1.5">{t('The run ended before somebody decided.')}</p>
       )}
     </div>
   )
@@ -226,7 +251,7 @@ function Decide({
         predicate: (query) => query.queryKey[1] !== approval.id,
       })
       void queries.invalidateQueries({ queryKey: ['run', approval.run_id] })
-      notify(result.status === 'approved' ? 'Approved' : 'Rejected')
+      notify(result.status === 'approved' ? t('Approved') : t('Rejected'))
     },
   })
   const approve = () => {
@@ -257,28 +282,30 @@ function Decide({
               onChange={(event) => setChecked(event.target.checked ? repeats.join() : '')}
             />
             {earlierRuns === 1
-              ? 'I have looked at the earlier run, and this has to happen again'
-              : `I have looked at all ${earlierRuns} earlier runs, and this has to happen again`}
+              ? t('I have looked at the earlier run, and this has to happen again')
+              : t('I have looked at all {number} earlier runs, and this has to happen again', {
+                  number: earlierRuns,
+                })}
           </label>
           {missing === 'repeat' && !isChecked && (
             <p id="unchecked" className="mt-1 text-small font-medium text-bad">
-              Look at the earlier approval first and confirm it here.
+              {t('Look at the earlier approval first and confirm it here.')}
             </p>
           )}
         </div>
       )}
       <Field
-        label="Comment"
+        label={t('Comment')}
         hint={
           repeats.length > 0
-            ? 'Needed to approve this again, and to reject it.'
-            : 'Needed if you reject the request.'
+            ? t('Needed to approve this again, and to reject it.')
+            : t('Needed if you reject the request.')
         }
         error={
           missing === 'reason'
-            ? 'Explain why you reject the request.'
+            ? t('Explain why you reject the request.')
             : missing === 'repeat' && !comment.trim()
-              ? 'Explain why this is approved again.'
+              ? t('Explain why this is approved again.')
               : fieldErrors(decide.error).comment
         }
       >
@@ -305,7 +332,7 @@ function Decide({
             disabled={decide.isPending}
             onClick={approve}
           >
-            Approve these values
+            {t('Approve these values')}
           </Button>
           <Button
             className="min-h-12 px-6"
@@ -313,13 +340,14 @@ function Decide({
             disabled={decide.isPending}
             onClick={() => (comment.trim() ? decide.mutate('rejected') : setMissing('reason'))}
           >
-            Reject
+            {t('Reject')}
           </Button>
         </div>
         <p className="mt-1.5 text-small text-ink-soft">
-          Your decision covers exactly these values.{' '}
+          {t('Your decision covers exactly these values.')}{' '}
           <span title={approval.payload_hash}>
-            Fingerprint <span className="font-mono">{approval.payload_hash.slice(0, 12)}</span>
+            {t('Fingerprint')}{' '}
+            <span className="font-mono">{approval.payload_hash.slice(0, 12)}</span>
           </span>
         </p>
       </div>
@@ -344,29 +372,29 @@ function SourceDocument({
 }) {
   const url = `/api/v1/documents/${document.id}/content`
   return (
-    <section aria-label="Document" className="min-w-0">
+    <section aria-label={t('Document')} className="min-w-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
         <h2 className="min-w-0 wrap-anywhere">{document.filename}</h2>
         <div className="flex items-center gap-7">
           {isPdf(document) && (
             <Choice
-              label="Show"
+              label={t('Show')}
               value={view}
               options={[
-                { value: 'original', label: 'Original' },
-                { value: 'text', label: 'Text' },
+                { value: 'original', label: t('Original') },
+                { value: 'text', label: t('Text') },
               ]}
               onChange={setView}
             />
           )}
           <a className="button button-quiet px-0!" href={url} download>
-            Download
+            {t('Download')}
           </a>
         </div>
       </div>
       {view === 'original' ? (
         <iframe
-          title={`Original document ${document.filename}`}
+          title={t('Original document {filename}', { filename: document.filename })}
           src={`${url}?inline=true#view=FitH&navpanes=0`}
           className="paper block h-[36rem] w-full xl:h-[calc(100dvh-13rem)] xl:min-h-[36rem]"
         />
@@ -374,11 +402,11 @@ function SourceDocument({
         <pre
           tabIndex={0}
           data-paper
-          aria-label="Text of the document"
+          aria-label={t('Text of the document')}
           className="paper paper-original max-h-[max(36rem,calc(100dvh-13rem))] overflow-auto px-5 py-6 font-document text-[0.9375rem] leading-[1.6] whitespace-pre-wrap sm:px-11 sm:py-10"
         >
           {text === null ? (
-            'The text is not available.'
+            t('The text is not available.')
           ) : (
             <DocumentWords text={text} places={places} />
           )}

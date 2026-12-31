@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { client, fieldErrors, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { useDestinations } from '../../api/queries'
+import { t } from '../../i18n'
+import { fromServer } from '../../i18n/server'
 import { StatusIcon } from '../../ui/Status'
 import { Button, Dialog, Empty, ErrorNote, Field, Loading } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
@@ -17,15 +19,16 @@ export function Destinations() {
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-[62ch]">
-          <h2>Webhook destinations</h2>
+          <h2>{t('Webhook destinations')}</h2>
           <p className="mt-1 text-ink-soft">
-            Workflows can only send to these addresses. Whatever a model proposed needs an approval
-            first.
+            {t(
+              'Workflows can only send to these addresses. Whatever a model proposed needs an approval first.',
+            )}
           </p>
         </div>
         <Button tone="primary" onClick={() => setAdding(true)}>
           <Plus size={17} aria-hidden />
-          Add destination
+          {t('Add destination')}
         </Button>
       </div>
       {destinations.isPending ? (
@@ -33,8 +36,8 @@ export function Destinations() {
       ) : destinations.isError ? (
         <ErrorNote error={destinations.error} retry={() => void destinations.refetch()} />
       ) : destinations.data.length === 0 ? (
-        <Empty title="There are no destinations yet">
-          Add the address of the system that should receive approved values.
+        <Empty title={t('There are no destinations yet')}>
+          {t('Add the address of the system that should receive approved values.')}
         </Empty>
       ) : (
         <ul className="border-t border-rule">
@@ -67,7 +70,11 @@ function Row({ item }: { item: Destination }) {
       ),
     onSuccess: (updated) => {
       void queries.invalidateQueries({ queryKey: ['destinations'] })
-      notify(updated.is_active ? `${updated.name} can receive` : `${updated.name} is paused`)
+      notify(
+        updated.is_active
+          ? t('{name} can receive', { name: updated.name })
+          : t('{name} is paused', { name: updated.name }),
+      )
     },
   })
   return (
@@ -77,7 +84,9 @@ function Row({ item }: { item: Destination }) {
           <p className="font-semibold">{item.name}</p>
           <p className="wrap-anywhere text-ink-soft">{item.origin}</p>
           <p className="text-small wrap-anywhere text-ink-soft">
-            {item.secret_name ? `Signed with ${item.secret_name}` : 'Not signed'}
+            {item.secret_name
+              ? t('Signed with {name}', { name: item.secret_name })
+              : t('Not signed')}
           </p>
         </div>
         <label className="flex cursor-pointer items-center gap-2.5">
@@ -85,25 +94,28 @@ function Row({ item }: { item: Destination }) {
             type="checkbox"
             role="switch"
             className="switch"
-            aria-label={`Send to ${item.name}`}
+            aria-label={t('Send to {name}', { name: item.name })}
             checked={toggle.isPending ? toggle.variables : item.is_active}
             disabled={toggle.isPending}
             onChange={(event) => toggle.mutate(event.target.checked)}
           />
           <span aria-hidden className="w-14 text-ink-soft">
-            {item.is_active ? 'Active' : 'Paused'}
+            {item.is_active ? t('Active') : t('Paused')}
           </span>
         </label>
         <div className="flex gap-2">
-          <Button aria-label={`Rename ${item.name}`} onClick={() => setRenaming(true)}>
-            Rename
+          <Button
+            aria-label={t('Rename {name}', { name: item.name })}
+            onClick={() => setRenaming(true)}
+          >
+            {t('Rename')}
           </Button>
           <Button
             busy={test.isPending}
-            aria-label={`Send a test to ${item.name}`}
+            aria-label={t('Send a test to {name}', { name: item.name })}
             onClick={() => test.mutate()}
           >
-            Send a test
+            {t('Send a test')}
           </Button>
         </div>
       </div>
@@ -115,7 +127,7 @@ function Row({ item }: { item: Destination }) {
             <span className="mt-0.5">
               <StatusIcon status={test.data.delivered ? 'succeeded' : 'failed'} />
             </span>
-            {test.data.message}
+            {fromServer(test.data.message)}
           </p>
         )}
       </div>
@@ -135,12 +147,12 @@ function RenameDialog({ item, onClose }: { item: Destination; onClose: () => voi
       ),
     onSuccess: () => {
       void queries.invalidateQueries({ queryKey: ['destinations'] })
-      notify('Changes saved')
+      notify(t('Changes saved'))
       onClose()
     },
   })
   return (
-    <Dialog title={`Rename ${item.name}`} onClose={onClose}>
+    <Dialog title={t('Rename {name}', { name: item.name })} onClose={onClose}>
       <form
         className="space-y-5"
         onSubmit={(event) => {
@@ -150,8 +162,10 @@ function RenameDialog({ item, onClose }: { item: Destination; onClose: () => voi
       >
         {save.isError && <ErrorNote error={save.error} />}
         <Field
-          label="Name"
-          hint="The address cannot change, because published workflows rely on it. For another address, add a new destination."
+          label={t('Name')}
+          hint={t(
+            'The address cannot change, because published workflows rely on it. For another address, add a new destination.',
+          )}
         >
           {(props) => (
             <input
@@ -165,9 +179,9 @@ function RenameDialog({ item, onClose }: { item: Destination; onClose: () => voi
           )}
         </Field>
         <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={onClose}>{t('Close')}</Button>
           <Button type="submit" tone="primary" busy={save.isPending}>
-            Save changes
+            {t('Save changes')}
           </Button>
         </div>
       </form>
@@ -190,14 +204,14 @@ function AddDialog({ onClose }: { onClose: () => void }) {
       ),
     onSuccess: () => {
       void queries.invalidateQueries({ queryKey: ['destinations'] })
-      notify(`${name} was added`)
+      notify(t('{name} was added', { name }))
       onClose()
     },
   })
   const errors = fieldErrors(add.error)
   const known = ['name', 'url', 'secret_name'].some((field) => errors[field])
   return (
-    <Dialog title="Add destination" onClose={onClose}>
+    <Dialog title={t('Add destination')} onClose={onClose}>
       <form
         className="space-y-5"
         onSubmit={(event) => {
@@ -206,7 +220,7 @@ function AddDialog({ onClose }: { onClose: () => void }) {
         }}
       >
         {add.isError && !known && <ErrorNote error={add.error} />}
-        <Field label="Name" error={errors.name}>
+        <Field label={t('Name')} error={errors.name}>
           {(props) => (
             <input
               {...props}
@@ -219,8 +233,10 @@ function AddDialog({ onClose }: { onClose: () => void }) {
           )}
         </Field>
         <Field
-          label="Address"
-          hint="Must begin with https:// and be reachable on the public internet. It cannot be changed later."
+          label={t('Address')}
+          hint={t(
+            'Must begin with https:// and be reachable on the public internet. It cannot be changed later.',
+          )}
           error={errors.url}
         >
           {(props) => (
@@ -236,12 +252,16 @@ function AddDialog({ onClose }: { onClose: () => void }) {
           )}
         </Field>
         <Field
-          label="Name of the signing key"
+          label={t('Name of the signing key')}
           optional
-          hint="The key itself stays on the server, in an environment variable whose name begins with WEBHOOK_SECRET_. With a key, the receiver can check that a message is really from here."
+          hint={t(
+            'The key itself stays on the server, in an environment variable whose name begins with WEBHOOK_SECRET_. With a key, the receiver can check that a message is really from here.',
+          )}
           error={
             errors.secret_name &&
-            'Use a name such as WEBHOOK_SECRET_ACCOUNTING, with capital letters, digits and underscores.'
+            t(
+              'Use a name such as WEBHOOK_SECRET_ACCOUNTING, with capital letters, digits and underscores.',
+            )
           }
         >
           {(props) => (
@@ -256,9 +276,9 @@ function AddDialog({ onClose }: { onClose: () => void }) {
           )}
         </Field>
         <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={onClose}>{t('Close')}</Button>
           <Button type="submit" tone="primary" busy={add.isPending}>
-            Add destination
+            {t('Add destination')}
           </Button>
         </div>
       </form>

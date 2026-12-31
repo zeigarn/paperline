@@ -5,8 +5,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { client, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { isActive, useCan, useRun, useRunEvents } from '../../api/queries'
-import { count, durationBetween, formatBytes, formatClock, humanise } from '../../format'
-import { RUN_LABELS, Status, StatusIcon, lookOf, outcomeOf } from '../../ui/Status'
+import { count, durationBetween, formatBytes, formatClock, humanise, joinWords } from '../../format'
+import { lower, rich, t, word } from '../../i18n'
+import type { Text } from '../../i18n'
+import { fromChecks, fromServer } from '../../i18n/server'
+import { Status, StatusIcon, lookOf, outcomeOf, runLabel } from '../../ui/Status'
 import { Marked, Values } from '../../ui/Value'
 import { Button, Dialog, ErrorNote, Loading, Notice, PageHead, Time } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
@@ -57,13 +60,20 @@ function RunView({ run }: { run: Run }) {
         <p className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <Status
             status={rejected && run.status === 'succeeded' ? 'rejected' : run.status}
-            label={rejected ? undefined : RUN_LABELS[run.status]}
+            label={rejected ? undefined : runLabel(run.status)}
           />
           <span>
-            Started by {run.started_by.display_name}, <Time value={run.created_at} />
+            {rich('Started by {name}, {time}', {
+              name: run.started_by.display_name,
+              time: <Time value={run.created_at} />,
+            })}
           </span>
-          <Link to={`/workflows/${run.workflow.id}`}>Version {run.version_number}</Link>
-          {run.rerun_of_id && <Link to={`/runs/${run.rerun_of_id}`}>Repeats an earlier run</Link>}
+          <Link to={`/workflows/${run.workflow.id}`}>
+            {t('Version {number}', { number: run.version_number })}
+          </Link>
+          {run.rerun_of_id && (
+            <Link to={`/runs/${run.rerun_of_id}`}>{t('Repeats an earlier run')}</Link>
+          )}
           {run.document && (
             <a href={`/api/v1/documents/${run.document.id}/content`} download>
               {run.document.filename} ({formatBytes(run.document.size_bytes)})
@@ -74,8 +84,12 @@ function RunView({ run }: { run: Run }) {
       {run.status === 'failed' && run.error_message && (
         <div role="status" className="mb-8">
           <Notice tone="bad">
-            <strong>{byId.get(run.error_node_id ?? '')?.name ?? 'A step'} failed.</strong>{' '}
-            {run.error_message}
+            <strong>
+              {t('{step} failed.', {
+                step: byId.get(run.error_node_id ?? '')?.name ?? t('A step'),
+              })}
+            </strong>{' '}
+            {fromServer(run.error_message)}
           </Notice>
         </div>
       )}
@@ -84,8 +98,8 @@ function RunView({ run }: { run: Run }) {
           <Notice tone="plain">
             <EarlierRuns
               runs={run.same_document}
-              one="Another run used exactly the same file"
-              many="Other runs used exactly the same file"
+              one={t('Another run used exactly the same file')}
+              many={t('Other runs used exactly the same file')}
             />
           </Notice>
         </div>
@@ -108,12 +122,12 @@ function effectsOf(run: Run): string {
   const saved = run.nodes.some((step) => step.type === 'record.save' && step.status === 'succeeded')
   const tried = run.nodes.filter((step) => step.type === 'webhook.send' && step.attempt_count > 0)
   const sent = tried.some((step) => step.status === 'succeeded')
-  return [
-    saved && 'saved values',
-    sent ? 'sent values to another system' : tried.length > 0 && 'perhaps sent values',
-  ]
-    .filter(Boolean)
-    .join(' and ')
+  return joinWords(
+    [
+      saved && t('saved values'),
+      sent ? t('sent values to another system') : tried.length > 0 && t('perhaps sent values'),
+    ].filter((text) => text !== false),
+  )
 }
 
 function Actions({ run }: { run: Run }) {
@@ -129,7 +143,7 @@ function Actions({ run }: { run: Run }) {
 
   const cancel = useMutation({
     mutationFn: () => send(client.POST('/api/v1/runs/{run_id}/cancel', { params })),
-    onSuccess: () => notify('Run cancelled'),
+    onSuccess: () => notify(t('Run cancelled')),
     onSettled: () => {
       setAsking(null)
       void queries.invalidateQueries({ queryKey: ['run', run.id] })
@@ -144,7 +158,7 @@ function Actions({ run }: { run: Run }) {
       ),
     onSettled: () => setAsking(null),
     onSuccess: (next) => {
-      notify('Run started')
+      notify(t('Run started'))
       void navigate(`/runs/${next.id}`)
     },
   })
@@ -153,7 +167,7 @@ function Actions({ run }: { run: Run }) {
     <>
       {isActive(run.status) ? (
         <Button tone="danger" onClick={() => setAsking('cancel')}>
-          Cancel run
+          {t('Cancel run')}
         </Button>
       ) : (
         <Button
@@ -161,34 +175,37 @@ function Actions({ run }: { run: Run }) {
           onClick={() => (effects ? setAsking('repeat') : repeat.mutate())}
         >
           <RotateCcw size={16} aria-hidden />
-          Run again
+          {t('Run again')}
         </Button>
       )}
       {(repeat.isError || cancel.isError) && <ErrorNote error={repeat.error ?? cancel.error} />}
       {asking === 'repeat' && (
-        <Dialog title="Do all of this again?" onClose={() => setAsking(null)}>
+        <Dialog title={t('Do all of this again?')} onClose={() => setAsking(null)}>
           <p>
-            This run has {effects}. The new run starts from the beginning and can do the same a
-            second time. What has already happened is not undone.
+            {t(
+              'This run has {effects}. The new run starts from the beginning and can do the same a second time. What has already happened is not undone.',
+              { effects },
+            )}
           </p>
           <div className="mt-5 flex justify-end gap-2">
-            <Button onClick={() => setAsking(null)}>Leave it</Button>
+            <Button onClick={() => setAsking(null)}>{t('Leave it')}</Button>
             <Button tone="primary" busy={repeat.isPending} onClick={() => repeat.mutate()}>
-              Run again
+              {t('Run again')}
             </Button>
           </div>
         </Dialog>
       )}
       {asking === 'cancel' && (
-        <Dialog title="Cancel this run?" onClose={() => setAsking(null)}>
+        <Dialog title={t('Cancel this run?')} onClose={() => setAsking(null)}>
           <p>
-            Steps that have not finished will not run. A request that is being sent right now cannot
-            be called back.
+            {t(
+              'Steps that have not finished will not run. A request that is being sent right now cannot be called back.',
+            )}
           </p>
           <div className="mt-5 flex justify-end gap-2">
-            <Button onClick={() => setAsking(null)}>Keep it running</Button>
+            <Button onClick={() => setAsking(null)}>{t('Keep it running')}</Button>
             <Button tone="danger" busy={cancel.isPending} onClick={() => cancel.mutate()}>
-              Cancel run
+              {t('Cancel run')}
             </Button>
           </div>
         </Dialog>
@@ -210,7 +227,7 @@ function Slip({
   const isQuiet = (step: NodeRun | undefined) =>
     step === undefined || ['skipped', 'pending', 'cancelled'].includes(step.status)
   return (
-    <nav aria-label="Steps" className="-mx-3">
+    <nav aria-label={t('Steps')} className="-mx-3">
       <ol>
         {steps.map((step, index) => (
           <li key={step.node_id} className="relative">
@@ -232,8 +249,8 @@ function Slip({
               <span className="min-w-0">
                 <span className="block font-medium wrap-anywhere">{step.name}</span>
                 <span className="block text-small text-ink-soft">
-                  {kindOf(step.type).actor}, {lookOf(outcomeOf(step)).label.toLowerCase()}
-                  {step.attempt_count > 1 && `, ${step.attempt_count} attempts`}
+                  {kindOf(step.type).actor}, {lower(lookOf(outcomeOf(step)).label)}
+                  {step.attempt_count > 1 && `, ${count(step.attempt_count, 'attempt')}`}
                 </span>
               </span>
               <span className="text-small whitespace-nowrap text-ink-soft tabular-nums">
@@ -249,6 +266,42 @@ function Slip({
   )
 }
 
+/** The step "Check rules" writes sentences of the server, and nothing of a document alone. */
+function inWords({ summary, problems }: Record<string, unknown>) {
+  const read = (text: unknown) => (typeof text === 'string' ? fromChecks(text) : text)
+  return {
+    ...(summary === undefined ? {} : { summary: read(summary) }),
+    ...(Array.isArray(problems)
+      ? {
+          problems: problems.map((item: { message?: unknown }) => ({
+            ...item,
+            message: read(item.message),
+          })),
+        }
+      : {}),
+  }
+}
+
+/** The approval repeats the results of the rules. All other values stay as they are. */
+function decidedInWords({ decision, values }: Record<string, unknown>, run: Run) {
+  const results = run.nodes
+    .filter((node) => node.type === 'validate')
+    .map((node) => node.output?.summary)
+  return {
+    ...(typeof decision === 'string' ? { decision: lower(fromServer(decision)) } : {}),
+    ...(typeof values === 'object' && values !== null
+      ? {
+          values: Object.fromEntries(
+            Object.entries(values).map(([key, value]: [string, unknown]) => [
+              key,
+              typeof value === 'string' && results.includes(value) ? fromChecks(value) : value,
+            ]),
+          ),
+        }
+      : {}),
+  }
+}
+
 function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; definition: GraphNode }) {
   const canDecide = useCan('approval:decide')
   const confirmed = run.nodes.some(
@@ -257,6 +310,8 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
   const text = step.type === 'document.read' ? step.output?.text : undefined
   const output = { ...step.output }
   if (typeof text === 'string') delete output.text
+  if (step.type === 'validate') Object.assign(output, inWords(output))
+  if (step.type === 'approval') Object.assign(output, decidedInWords(output, run))
 
   return (
     <section aria-label={step.name} className="paper min-w-0 px-4 py-5 sm:px-8 sm:py-7">
@@ -268,7 +323,7 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
             <Status status={outcomeOf(step)} />
             {step.taken_port && step.taken_port !== 'out' && (
               <span className="text-ink-soft">
-                Continued with “{portLabel(definition, step.taken_port)}”
+                {t('Continued with “{port}”', { port: portLabel(definition, step.taken_port) })}
               </span>
             )}
           </p>
@@ -278,27 +333,34 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
         {step.status === 'waiting' && (
           <Notice tone="person">
             <p>
-              This step waits for a person. It keeps waiting over restarts and needs no worker.{' '}
+              {t(
+                'This step waits for a person. It keeps waiting over restarts and needs no worker.',
+              )}{' '}
               {canDecide && step.approval_id && (
-                <Link to={`/approvals/${step.approval_id}`}>Open the request</Link>
+                <Link to={`/approvals/${step.approval_id}`}>{t('Open the request')}</Link>
               )}
             </p>
           </Notice>
         )}
         {step.status === 'queued' && step.attempt_count > 0 && step.available_at && (
           <p>
-            Attempt {step.attempt_count + 1} starts at {formatClock(step.available_at)}.
+            {t('Attempt {number} starts at {time}.', {
+              number: step.attempt_count + 1,
+              time: formatClock(step.available_at),
+            })}
           </p>
         )}
         {step.error_message && step.status !== 'cancelled' && (
-          <Notice tone="bad">{step.error_message}</Notice>
+          <Notice tone="bad">{fromServer(step.error_message)}</Notice>
         )}
         {step.output && (
           <div>
-            <h3 className="mb-1">Result</h3>
+            <h3 className="mb-1">{t('Result')}</h3>
             {isAi(step.type) && !confirmed && Object.keys(output).length > 0 && (
               <p className="mb-2 text-ink-soft">
-                <Marked>Marked values</Marked> come from a model. No person has confirmed them.
+                {rich('{values} come from a model. No person has confirmed them.', {
+                  values: <Marked>{t('Marked values')}</Marked>,
+                })}
               </p>
             )}
             <Values values={output} proposed={() => isAi(step.type) && !confirmed} />
@@ -314,10 +376,10 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
 export function DocumentText({ text }: { text: string }) {
   return (
     <details className="mt-3">
-      <summary className="font-medium">Show the text</summary>
+      <summary className="font-medium">{t('Show the text')}</summary>
       <pre
         tabIndex={0}
-        aria-label="Text of the document"
+        aria-label={t('Text of the document')}
         className="panel mt-3 max-h-96 overflow-auto p-5 font-document text-small whitespace-pre-wrap"
       >
         {text}
@@ -339,19 +401,21 @@ function Attempts({ step }: { step: NodeRun }) {
                 status={attempt.outcome}
                 label={
                   attempt.outcome === 'waiting' && step.status !== 'waiting'
-                    ? 'Asked for approval'
+                    ? t('Asked for approval')
                     : undefined
                 }
               />
               <span>
-                {formatClock(attempt.started_at)}, took{' '}
-                {durationBetween(attempt.started_at, attempt.finished_at)}
+                {t('{time}, took {duration}', {
+                  time: formatClock(attempt.started_at),
+                  duration: durationBetween(attempt.started_at, attempt.finished_at) ?? '',
+                })}
               </span>
               <span className="text-small wrap-anywhere text-ink-soft">
-                Worker {attempt.worker_id}
+                {t('Worker {id}', { id: attempt.worker_id })}
               </span>
             </p>
-            {attempt.error_message && <p className="mt-1">{attempt.error_message}</p>}
+            {attempt.error_message && <p className="mt-1">{fromServer(attempt.error_message)}</p>}
             {attempt.ai_calls.map((call, index) => (
               <AiCall key={index} call={call} />
             ))}
@@ -362,7 +426,7 @@ function Attempts({ step }: { step: NodeRun }) {
   )
 }
 
-const CALL_RESULT: Record<string, string> = {
+const CALL_RESULT: Record<string, Text> = {
   valid: 'usable answer',
   invalid: 'answer not usable',
   unavailable: 'no answer',
@@ -371,23 +435,30 @@ const CALL_RESULT: Record<string, string> = {
 }
 
 function AiCall({ call }: { call: Schemas['AiCallOut'] }) {
+  const result = CALL_RESULT[call.status]
   const tokens = call.input_tokens !== null && call.output_tokens !== null
   return (
     <details className="panel mt-2.5 px-4 py-2.5">
       <summary>
-        {call.provider === 'mock' ? 'Stored answer for the demo, no model was asked' : call.model}:{' '}
-        {CALL_RESULT[call.status] ?? call.status}
+        {call.provider === 'mock'
+          ? t('Stored answer for the demo, no model was asked')
+          : call.model}
+        : {result ? word(result) : call.status}
       </summary>
       <div className="mt-2 space-y-2 text-small">
         <p className="text-ink-soft">
-          Prompt {call.prompt_version}, {call.duration_ms} ms
-          {tokens && `, ${call.input_tokens} tokens read, ${call.output_tokens} tokens written`}
+          {t('Prompt {version}, {ms} ms', { version: call.prompt_version, ms: call.duration_ms })}
+          {tokens &&
+            t(', {read} tokens read, {written} tokens written', {
+              read: call.input_tokens ?? 0,
+              written: call.output_tokens ?? 0,
+            })}
         </p>
-        {call.problem && <p>Problem: {call.problem}</p>}
+        {call.problem && <p>{t('Problem: {text}', { text: fromServer(call.problem) })}</p>}
         {call.raw_response && (
           <pre
             tabIndex={0}
-            aria-label="Answer of the model"
+            aria-label={t('Answer of the model')}
             className="max-h-64 overflow-auto font-mono text-tiny whitespace-pre-wrap wrap-anywhere"
           >
             {call.raw_response}
@@ -398,12 +469,12 @@ function AiCall({ call }: { call: Schemas['AiCallOut'] }) {
   )
 }
 
-const EVENT_LABELS: Record<string, string> = {
+const EVENT_LABELS: Record<string, Text> = {
   run_started: 'Run started',
   run_succeeded: 'Run finished',
   run_failed: 'Run failed',
   run_cancelled: 'Run cancelled',
-  node_started: 'Started',
+  node_started: 'Started@event',
   node_succeeded: 'Succeeded',
   node_failed: 'Failed',
   node_will_retry: 'Failed, will be tried again',
@@ -413,6 +484,11 @@ const EVENT_LABELS: Record<string, string> = {
   late_result_discarded: 'Late result of a replaced worker discarded',
 }
 
+function eventLabel(type: string): string {
+  const label = EVENT_LABELS[type]
+  return label ? word(label) : type
+}
+
 function Log({ run, names }: { run: Run; names: Map<string, string> }) {
   const [open, setOpen] = useState(false)
   return (
@@ -420,7 +496,7 @@ function Log({ run, names }: { run: Run; names: Map<string, string> }) {
       className="mt-12 border-t border-rule pt-5"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="text-[1.5rem] tracking-[-0.014em]">Execution log</summary>
+      <summary className="text-[1.5rem] tracking-[-0.014em]">{t('Execution log')}</summary>
       {open && <LogTable run={run} names={names} />}
     </details>
   )
@@ -435,10 +511,10 @@ function LogTable({ run, names }: { run: Run; names: Map<string, string> }) {
       <table className="table text-small">
         <thead>
           <tr>
-            <th scope="col">Time</th>
-            <th scope="col">Step</th>
-            <th scope="col">Event</th>
-            <th scope="col">Details</th>
+            <th scope="col">{t('Time')}</th>
+            <th scope="col">{t('Step')}</th>
+            <th scope="col">{t('Event')}</th>
+            <th scope="col">{t('Details')}</th>
           </tr>
         </thead>
         <tbody>
@@ -447,7 +523,7 @@ function LogTable({ run, names }: { run: Run; names: Map<string, string> }) {
               <td className="whitespace-nowrap">{formatClock(event.at)}</td>
               <td>{names.get(event.node_id ?? '') ?? ''}</td>
               <td className={event.level === 'error' ? 'font-medium text-bad' : ''}>
-                {EVENT_LABELS[event.event_type] ?? event.event_type}
+                {eventLabel(event.event_type)}
               </td>
               <td className="wrap-anywhere text-ink-soft">{describe(event.data, names)}</td>
             </tr>
@@ -463,7 +539,7 @@ function describe(data: Record<string, unknown>, names: Map<string, string>): st
     .map(([key, value]) => {
       const text = Array.isArray(value)
         ? value.map((item) => names.get(String(item)) ?? String(item)).join(', ')
-        : String(value)
+        : fromServer(String(value))
       return `${humanise(key)}: ${text}`
     })
     .join('; ')

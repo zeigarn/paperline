@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { Schemas } from '../../api/client'
-import { RUN_LABELS, Status } from '../../ui/Status'
+import { Status, runLabel } from '../../ui/Status'
 import { Time } from '../../ui/kit'
 
 /** Runs whose document has the same bytes. They say nothing about other files with the same content. */
@@ -23,7 +23,7 @@ export function EarlierRuns({
               <Link to={`/runs/${run.run_id}`}>
                 {run.workflow}, <Time value={run.created_at} />
               </Link>
-              <Status status={run.status} label={RUN_LABELS[run.status]} />
+              <Status status={run.status} label={runLabel(run.status)} />
             </p>
           </li>
         ))}

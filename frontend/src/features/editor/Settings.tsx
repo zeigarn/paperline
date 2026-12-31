@@ -32,6 +32,7 @@ import {
   TextInput,
   ValueInput,
 } from './inputs'
+import { each, lower, numberHint, t } from '../../i18n'
 import { Field } from '../../ui/kit'
 import { WebhookDestination } from './WebhookDestination'
 
@@ -53,12 +54,13 @@ export function Settings(props: FormProps) {
     case 'trigger.manual':
       return <ManualForm {...props} />
     case 'trigger.document':
-      return <p>The run starts when somebody uploads a PDF or a text file.</p>
+      return <p>{t('The run starts when somebody uploads a PDF or a text file.')}</p>
     case 'document.read':
       return (
         <p>
-          Reads the text of the uploaded file. A scanned page has no text, so the step refuses it
-          instead of guessing.
+          {t(
+            'Reads the text of the uploaded file. A scanned page has no text, so the step refuses it instead of guessing.',
+          )}
         </p>
       )
     case 'ai.extract':
@@ -76,7 +78,11 @@ export function Settings(props: FormProps) {
     case 'webhook.send':
       return <WebhookForm {...props} />
     default:
-      return <p>This version of the editor does not know the step “{node.type}”.</p>
+      return (
+        <p>
+          {t('This version of the editor does not know the step “{type}”.', { type: node.type })}
+        </p>
+      )
   }
 }
 
@@ -96,7 +102,7 @@ function ManualForm(props: FormProps) {
   const [{ fields = [] }, set] = useConfig<{ fields: InputField[] }>(props)
   return (
     <ListInput
-      title="Form"
+      title={t('Form')}
       one="field"
       summary={(field) => field.label}
       most={20}
@@ -106,7 +112,7 @@ function ManualForm(props: FormProps) {
           'field',
           fields.map((field) => field.key),
         ),
-        label: 'New field',
+        label: t('New field'),
         type: 'text' as const,
       })}
       onChange={(next) => set({ fields: next })}
@@ -114,7 +120,7 @@ function ManualForm(props: FormProps) {
       {(field, update, index) => (
         <>
           <TextInput
-            label="Label"
+            label={t('Label')}
             maxLength={60}
             value={field.label}
             error={errorAt('fields', index, 'label')}
@@ -133,28 +139,28 @@ function ManualForm(props: FormProps) {
             }}
           />
           <SelectInput
-            label="Type"
+            label={t('Type')}
             value={field.type ?? 'text'}
-            options={FIELD_TYPES}
+            options={each(FIELD_TYPES)}
             onChange={(type) => update({ ...field, type, multiline: false })}
           />
           <CheckInput
-            label="Must be filled in"
+            label={t('Must be filled in')}
             checked={field.required !== false}
             onChange={(required) => update({ ...field, required })}
           />
           {(field.type ?? 'text') === 'text' && (
             <CheckInput
-              label="Several lines"
+              label={t('Several lines')}
               checked={field.multiline === true}
               onChange={(multiline) => update({ ...field, multiline })}
             />
           )}
           {field.type !== 'boolean' && (
             <TextInput
-              label="Example"
+              label={t('Example')}
               optional
-              hint="The start form can fill it in."
+              hint={t('The start form can fill it in.')}
               value={field.example ?? ''}
               lines={field.multiline ? 3 : undefined}
               onChange={(example) =>
@@ -174,7 +180,7 @@ function SourceAndInstructions(props: FormProps & { hint: string }) {
   return (
     <>
       <RefInput
-        label="Text to read"
+        label={t('Text to read')}
         graph={graph}
         step={node.id}
         value={config.source}
@@ -182,7 +188,7 @@ function SourceAndInstructions(props: FormProps & { hint: string }) {
         onChange={(source) => set({ source })}
       />
       <TextInput
-        label="Instructions for the model"
+        label={t('Instructions for the model')}
         optional
         hint={hint}
         lines={3}
@@ -207,10 +213,10 @@ function ExtractForm(props: FormProps) {
     <>
       <SourceAndInstructions
         {...props}
-        hint="Only what the fields below cannot say, for example who the supplier is."
+        hint={t('Only what the fields below cannot say, for example who the supplier is.')}
       />
       <ListInput
-        title="Fields to extract"
+        title={t('Fields to extract')}
         one="field"
         summary={(field) => field.key}
         items={fields}
@@ -228,14 +234,14 @@ function ExtractForm(props: FormProps) {
         {(field, update, index) => (
           <>
             <NameInput
-              label="Name"
+              label={t('Name')}
               value={field.key}
               taken={fields.filter((item) => item !== field).map((item) => item.key)}
               error={errorAt('fields', index, 'key')}
               onChange={(key) => rename(index, key)}
             />
             <TextInput
-              label="What to look for"
+              label={t('What to look for')}
               optional
               maxLength={300}
               value={field.description ?? ''}
@@ -244,9 +250,9 @@ function ExtractForm(props: FormProps) {
               }
             />
             <SelectInput
-              label="Type"
+              label={t('Type')}
               value={field.type ?? 'text'}
-              options={EXTRACT_TYPES}
+              options={each(EXTRACT_TYPES)}
               onChange={(type) =>
                 update({
                   key: field.key,
@@ -261,7 +267,7 @@ function ExtractForm(props: FormProps) {
             />
             {field.type === 'choice' && (
               <LinesInput
-                label="Options"
+                label={t('Options')}
                 values={field.choices ?? []}
                 error={errorAt('fields', index)}
                 onChange={(choices) =>
@@ -271,7 +277,7 @@ function ExtractForm(props: FormProps) {
             )}
             {field.type === 'list' && (
               <ListInput
-                title="Columns"
+                title={t('Columns')}
                 one="column"
                 summary={(column) => column.key}
                 most={10}
@@ -290,7 +296,7 @@ function ExtractForm(props: FormProps) {
                 {(column, changeColumn) => (
                   <>
                     <NameInput
-                      label="Name"
+                      label={t('Name')}
                       value={column.key}
                       taken={(field.columns ?? [])
                         .filter((item) => item !== column)
@@ -298,9 +304,9 @@ function ExtractForm(props: FormProps) {
                       onChange={(key) => changeColumn({ ...column, key })}
                     />
                     <SelectInput
-                      label="Type"
+                      label={t('Type')}
                       value={column.type ?? 'text'}
-                      options={FIELD_TYPES}
+                      options={each(FIELD_TYPES)}
                       onChange={(type) => changeColumn({ ...column, type })}
                     />
                   </>
@@ -328,7 +334,7 @@ function LinesInput({
 }) {
   const [text, setText] = useState<string | null>(null)
   return (
-    <Field label={label} hint="One per line." error={error}>
+    <Field label={label} hint={t('One per line.')} error={error}>
       {(props) => (
         <textarea
           {...props}
@@ -352,9 +358,9 @@ function ClassifyForm(props: FormProps) {
   const [{ labels = [] }, set] = useConfig<{ labels: Label[] }>(props)
   return (
     <>
-      <SourceAndInstructions {...props} hint="For example how to decide in unclear cases." />
+      <SourceAndInstructions {...props} hint={t('For example how to decide in unclear cases.')} />
       <ListInput
-        title="Labels"
+        title={t('Labels')}
         one="label"
         summary={(label) => label.name}
         most={20}
@@ -372,13 +378,13 @@ function ClassifyForm(props: FormProps) {
         {(label, update, index) => (
           <>
             <NameInput
-              label="Name"
+              label={t('Name')}
               value={label.name}
               taken={labels.filter((item) => item !== label).map((item) => item.name)}
               onChange={(name) => update({ ...label, name })}
             />
             <TextInput
-              label="When it fits"
+              label={t('When it fits')}
               optional
               maxLength={300}
               value={label.description ?? ''}
@@ -433,8 +439,8 @@ function emptyRule(kind: RuleKind, field: Ref = NO_VALUE): Rule {
 
 function describeRule(graph: Draft, rule: Rule): string {
   const name = nameOf(graph, rule.field ?? rule.total ?? rule.later)
-  const kind = RULES[rule.kind as RuleKind]
-  return name ? `${name}: ${kind.charAt(0).toLowerCase()}${kind.slice(1)}` : kind
+  const kind = t(RULES[rule.kind as RuleKind])
+  return name ? `${name}: ${lower(kind.charAt(0))}${kind.slice(1)}` : kind
 }
 
 function RulesForm(props: FormProps) {
@@ -443,7 +449,7 @@ function RulesForm(props: FormProps) {
   const where = { graph, step: node.id }
   return (
     <ListInput
-      title="Checks"
+      title={t('Checks')}
       one="check"
       summary={(rule) => describeRule(graph, rule)}
       items={rules}
@@ -464,7 +470,7 @@ function RulesForm(props: FormProps) {
         const number = (key: 'minimum' | 'maximum' | 'tolerance', label: string, hint?: string) => (
           <TextInput
             label={label}
-            hint={hint}
+            hint={hint ?? numberHint()}
             optional={key !== 'tolerance'}
             value={String(rule[key] ?? '')}
             error={errorAt('rules', index, key)}
@@ -479,18 +485,18 @@ function RulesForm(props: FormProps) {
         return (
           <>
             <SelectInput
-              label="Kind"
+              label={t('Kind')}
               value={rule.kind as RuleKind}
-              options={RULES}
+              options={each(RULES)}
               onChange={(kind) =>
                 update(emptyRule(kind, rule.field ?? rule.earlier ?? rule.addends?.[0]))
               }
             />
-            {rule.field && ref('field', 'Value')}
+            {rule.field && ref('field', t('Value'))}
             {rule.kind === 'decimal_range' && (
               <>
-                {number('minimum', 'Smallest allowed number')}
-                {number('maximum', 'Largest allowed number')}
+                {number('minimum', t('Smallest allowed number'))}
+                {number('maximum', t('Largest allowed number'))}
                 {errorAt('rules', index) && (
                   <p className="font-medium text-bad">{errorAt('rules', index)}</p>
                 )}
@@ -499,7 +505,7 @@ function RulesForm(props: FormProps) {
             {rule.kind === 'sum_equals' && (
               <>
                 <ListInput
-                  title="Add these numbers"
+                  title={t('Add these numbers')}
                   one="number"
                   summary={(addend) => nameOf(graph, addend)}
                   most={10}
@@ -511,25 +517,25 @@ function RulesForm(props: FormProps) {
                   {(addend, changeAddend, position) => (
                     <RefInput
                       {...where}
-                      label={`Number ${position + 1}`}
+                      label={t('Number {number}', { number: position + 1 })}
                       value={addend}
                       onChange={changeAddend}
                     />
                   )}
                 </ListInput>
-                {ref('total', 'The sum has to be')}
-                {number('tolerance', 'Allowed difference', 'For rounding, for example 0.01')}
+                {ref('total', t('The sum has to be'))}
+                {number('tolerance', t('Allowed difference'), t('For rounding, for example 0.01'))}
               </>
             )}
             {rule.kind === 'date_order' && (
               <>
-                {ref('earlier', 'Earlier date')}
-                {ref('later', 'Later date')}
+                {ref('earlier', t('Earlier date'))}
+                {ref('later', t('Later date'))}
               </>
             )}
             {rule.kind === 'one_of' && (
               <LinesInput
-                label="Allowed values"
+                label={t('Allowed values')}
                 values={rule.values ?? []}
                 error={errorAt('rules', index, 'values')}
                 onChange={(values) =>
@@ -537,11 +543,11 @@ function RulesForm(props: FormProps) {
                 }
               />
             )}
-            {rule.kind === 'appears_in_text' && ref('text', 'Text of the document')}
+            {rule.kind === 'appears_in_text' && ref('text', t('Text of the document'))}
             <TextInput
-              label="Message if it fails"
+              label={t('Message if it fails')}
               optional
-              hint="Without it, the check writes its own message."
+              hint={t('Without it, the check writes its own message.')}
               maxLength={200}
               value={rule.message ?? ''}
               onChange={(message) =>
@@ -569,8 +575,9 @@ type Operator = keyof typeof OPERATORS
 function describeCondition(graph: Draft, { field, operator, value }: Condition): string {
   const name = nameOf(graph, field)
   if (!name) return ''
-  const wanted = operator.endsWith('empty') ? '' : ` ${String(value ?? '')}`
-  return `${name} ${OPERATORS[operator as Operator]}${wanted}`
+  const comparison = t(OPERATORS[operator as Operator])
+  if (operator.endsWith('empty')) return `${name} ${comparison}`
+  return t('{name} {comparison} {value}', { name, comparison, value: String(value ?? '') })
 }
 
 /** "true" and "false" in a condition mean yes and no, because a text never equals them. */
@@ -584,10 +591,10 @@ function BranchForm(props: FormProps) {
   return (
     <>
       <p className="text-ink-soft">
-        The first case that fits decides. If none fits, the run continues with “Otherwise”.
+        {t('The first case that fits decides. If none fits, the run continues with “Otherwise”.')}
       </p>
       <ListInput
-        title="Cases"
+        title={t('Cases')}
         one="case"
         summary={(item) => item.label}
         most={10}
@@ -595,7 +602,7 @@ function BranchForm(props: FormProps) {
         error={errorAt('cases')}
         create={(): Case => ({
           name: slug('case', ['case', ...cases.map((item) => item.name)]),
-          label: 'New case',
+          label: t('New case'),
           match: 'all',
           conditions: [{ field: NO_VALUE, operator: 'equals', value: '' }],
         })}
@@ -607,7 +614,7 @@ function BranchForm(props: FormProps) {
         {(item, update, index) => (
           <>
             <TextInput
-              label="Name"
+              label={t('Name')}
               maxLength={60}
               value={item.label}
               error={errorAt('cases', index, 'label')}
@@ -617,14 +624,14 @@ function BranchForm(props: FormProps) {
             />
             {item.conditions.length > 1 && (
               <SelectInput
-                label="Fits if"
+                label={t('Fits if')}
                 value={item.match ?? 'all'}
-                options={{ all: 'all conditions are true', any: 'one condition is true' }}
+                options={{ all: t('all conditions are true'), any: t('one condition is true') }}
                 onChange={(match) => update({ ...item, match })}
               />
             )}
             <ListInput
-              title="Conditions"
+              title={t('Conditions')}
               one="condition"
               summary={(item) => describeCondition(graph, item)}
               most={10}
@@ -637,15 +644,15 @@ function BranchForm(props: FormProps) {
                   <RefInput
                     graph={graph}
                     step={node.id}
-                    label="Value"
+                    label={t('Value')}
                     value={condition.field}
                     error={errorAt('cases', index, 'conditions', position, 'field')}
                     onChange={(field) => updateCondition({ ...condition, field })}
                   />
                   <SelectInput
-                    label="Comparison"
+                    label={t('Comparison')}
                     value={condition.operator as Operator}
-                    options={OPERATORS}
+                    options={each(OPERATORS)}
                     onChange={(operator) =>
                       updateCondition({
                         ...condition,
@@ -658,6 +665,9 @@ function BranchForm(props: FormProps) {
                     <CompareInput
                       graph={graph}
                       field={condition.field}
+                      hint={
+                        /^(greater|less)_than$/.test(condition.operator) ? numberHint() : undefined
+                      }
                       value={condition.value ?? ''}
                       onChange={(value) =>
                         set(
@@ -686,11 +696,13 @@ function BranchForm(props: FormProps) {
 function CompareInput({
   graph,
   field,
+  hint,
   value,
   onChange,
 }: {
   graph: Draft
   field: Ref
+  hint?: string
   value: ScalarValue
   onChange: (value: ScalarValue) => void
 }) {
@@ -698,16 +710,17 @@ function CompareInput({
   if (!known)
     return (
       <TextInput
-        label="Compare with"
+        label={t('Compare with')}
+        hint={hint}
         value={String(value ?? '')}
         onChange={(text) => onChange(text)}
       />
     )
   const current = String(value ?? '')
-  const options = { ...(current in known ? {} : { [current]: current || 'Choose' }), ...known }
+  const options = { ...(current in known ? {} : { [current]: current || t('Choose') }), ...known }
   return (
     <SelectInput
-      label="Compare with"
+      label={t('Compare with')}
       value={current}
       options={options}
       onChange={(text) => onChange(readScalar(text))}
@@ -730,7 +743,7 @@ export function possibleValues(graph: Draft, field: Ref): Record<string, string>
     if (found?.type === 'choice') return same((found.choices ?? []).filter(Boolean))
   }
   const output = outputsOf(node).find((item) => item.path === key)
-  return output?.type === 'boolean' ? { true: 'Yes', false: 'No' } : undefined
+  return output?.type === 'boolean' ? { true: t('Yes'), false: t('No') } : undefined
 }
 
 function ApprovalForm(props: FormProps) {
@@ -748,7 +761,7 @@ function ApprovalForm(props: FormProps) {
   return (
     <>
       <TextInput
-        label="Instructions for the approver"
+        label={t('Instructions for the approver')}
         optional
         lines={3}
         maxLength={500}
@@ -756,14 +769,14 @@ function ApprovalForm(props: FormProps) {
         onChange={(instructions) => set({ instructions }, 'instructions')}
       />
       <ListInput
-        title="Values to show"
+        title={t('Values to show')}
         one="value"
         summary={(field) => field.label}
         items={fields}
         error={errorAt('fields')}
         create={(): ShownField => ({
           key: slug('value', taken()),
-          label: 'New value',
+          label: t('New value'),
           value: NO_VALUE,
         })}
         onChange={(next, removed) =>
@@ -779,12 +792,14 @@ function ApprovalForm(props: FormProps) {
             <RefInput
               graph={graph}
               step={node.id}
-              label="Value"
+              label={t('Value')}
               value={field.value}
               error={errorAt('fields', index, 'value')}
               onChange={(value) => {
                 const isNew = field.value.$ref === ''
-                const label = isNew ? (nameOf(graph, value) || 'Value').slice(0, 60) : field.label
+                const label = isNew
+                  ? (nameOf(graph, value) || t('Value')).slice(0, 60)
+                  : field.label
                 const key = isNew
                   ? slug(value.$ref.split('.').at(-1) ?? '', taken(field))
                   : field.key
@@ -792,7 +807,7 @@ function ApprovalForm(props: FormProps) {
               }}
             />
             <TextInput
-              label="Label"
+              label={t('Label')}
               maxLength={60}
               value={field.label}
               error={errorAt('fields', index, 'label')}
@@ -805,11 +820,11 @@ function ApprovalForm(props: FormProps) {
       </ListInput>
       {fields.length > 0 && (
         <fieldset>
-          <legend className="font-medium">Warn if these values were approved before</legend>
+          <legend className="font-medium">{t('Warn if these values were approved before')}</legend>
           <p className="mt-0.5 mb-2 text-small text-ink-soft">
-            Choose what identifies a case, for example the supplier and the invoice number. If an
-            earlier request with the same values was approved, the approver has to confirm it. The
-            same file is always found.
+            {t(
+              'Choose what identifies a case, for example the supplier and the invoice number. If an earlier request with the same values was approved, the approver has to confirm it. The same file is always found.',
+            )}
           </p>
           <div className="space-y-1.5">
             {fields.map((field) => (
@@ -833,7 +848,7 @@ function ApprovalForm(props: FormProps) {
         </fieldset>
       )}
       <CheckInput
-        label="The person who starts a run may also approve it"
+        label={t('The person who starts a run may also approve it')}
         checked={config.allow_self_approval ?? false}
         onChange={(allow) => set({ allow_self_approval: allow })}
       />
@@ -863,7 +878,7 @@ function DataInput(props: FormProps & { title: string; note?: ReactNode; fixed?:
         {([key, value], update, index) => (
           <>
             <NameInput
-              label="Name"
+              label={t('Name')}
               value={key}
               taken={Object.keys(data).filter((item) => item !== key)}
               onChange={(name) => update([name, value])}
@@ -871,7 +886,7 @@ function DataInput(props: FormProps & { title: string; note?: ReactNode; fixed?:
             <ValueInput
               graph={graph}
               step={node.id}
-              label="Value"
+              label={t('Value')}
               value={value}
               error={errorAt('data', key)}
               onChange={(next) =>
@@ -892,14 +907,14 @@ function RecordForm(props: FormProps) {
   return (
     <>
       <NameInput
-        label="Collection"
-        hint="All records with this name appear in one table."
+        label={t('Collection')}
+        hint={t('All records with this name appear in one table.')}
         value={config.collection ?? ''}
         taken={[]}
         error={props.errorAt('collection')}
         onChange={(collection) => set({ collection })}
       />
-      <DataInput {...props} title="Values to save" />
+      <DataInput {...props} title={t('Values to save')} />
     </>
   )
 }
@@ -915,11 +930,12 @@ function WebhookForm(props: FormProps) {
       />
       <DataInput
         {...props}
-        title="Values to send"
+        title={t('Values to send')}
         note={
           <p className="text-ink-soft">
-            Values of a model or a document can only be sent after an approval. Choose the ones with
-            “(approved)”.
+            {t(
+              'Values of a model or a document can only be sent after an approval. Choose the ones with “(approved)”.',
+            )}
           </p>
         }
       />

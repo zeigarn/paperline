@@ -1,5 +1,6 @@
 /** Changes of a workflow graph. Every function returns a new graph and leaves the old one alone. */
 import { humanise } from '../format'
+import { t } from '../i18n'
 import type { Case, ExtractField, InputField, Ref, ShownField } from './config'
 import { inOrder, isAi, isTrigger, kindOf, portsOf } from './nodeTypes'
 import type { Graph, GraphNode } from './nodeTypes'
@@ -47,12 +48,12 @@ export function outputsOf(node: GraphNode): Output[] {
         type: field.type ?? 'text',
       }))
     case 'trigger.document':
-      return [text('filename', 'File name'), text('sha256', 'Checksum of the file')]
+      return [text('filename', t('File name')), text('sha256', t('Checksum of the file'))]
     case 'document.read':
       return [
-        text('text', 'Text of the document'),
-        { path: 'pages', label: 'Number of pages', type: 'decimal' },
-        { path: 'characters', label: 'Number of characters', type: 'decimal' },
+        text('text', t('Text of the document')),
+        { path: 'pages', label: t('Number of pages'), type: 'decimal' },
+        { path: 'characters', label: t('Number of characters'), type: 'decimal' },
       ]
     case 'ai.extract':
       return listOf<ExtractField>(node.config, 'fields').map((field) => ({
@@ -61,30 +62,30 @@ export function outputsOf(node: GraphNode): Output[] {
         type: field.type ?? 'text',
       }))
     case 'ai.classify':
-      return [text('label', 'Label'), text('reason', 'Reason of the model')]
+      return [text('label', t('Label')), text('reason', t('Reason of the model'))]
     case 'validate':
       return [
-        { path: 'passed', label: 'All checks passed', type: 'boolean' },
-        text('summary', 'Summary of the checks'),
-        { path: 'problems', label: 'List of the problems', type: 'list' },
+        { path: 'passed', label: t('All checks passed'), type: 'boolean' },
+        text('summary', t('Summary of the checks')),
+        { path: 'problems', label: t('List of the problems'), type: 'list' },
       ]
     case 'branch':
-      return [text('case', 'Chosen case')]
+      return [text('case', t('Chosen case'))]
     case 'approval':
       return [
         ...listOf<ShownField>(node.config, 'fields').map((field) => ({
           path: `values.${field.key}`,
-          label: `${field.label} (approved)`,
+          label: t('{name} (approved)', { name: field.label }),
           type: 'any',
         })),
-        text('decision', 'Decision'),
-        text('decided_by', 'Decided by'),
-        text('comment', 'Comment'),
+        text('decision', t('Decision')),
+        text('decided_by', t('Decided by')),
+        text('comment', t('Comment')),
       ]
     case 'record.save':
-      return [text('record_id', 'ID of the record')]
+      return [text('record_id', t('ID of the record'))]
     case 'webhook.send':
-      return [{ path: 'status_code', label: 'Status of the answer', type: 'decimal' }]
+      return [{ path: 'status_code', label: t('Status of the answer'), type: 'decimal' }]
     default:
       return []
   }
@@ -172,6 +173,9 @@ export function slug(text: string, taken: string[] = [], fallback = 'field'): st
   const plain = text
     .normalize('NFKD')
     .toLowerCase()
+    // The dots and hooks of "ü" and "ş" are characters of their own now. "ı" has none.
+    .replace(/\p{M}/gu, '')
+    .replaceAll('ı', 'i')
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^[^a-z]+|_+$/g, '')
     .slice(0, 36)
@@ -287,7 +291,7 @@ export function firstSettings(type: string, graph: Draft, id: string): Config {
 
   switch (type) {
     case 'trigger.manual':
-      return { fields: [{ key: 'message', label: 'Message', type: 'text', multiline: true }] }
+      return { fields: [{ key: 'message', label: t('Message'), type: 'text', multiline: true }] }
     case 'ai.extract':
       return { source, instructions: '', fields: [{ key: 'title', description: '', type: 'text' }] }
     case 'ai.classify':
@@ -307,7 +311,7 @@ export function firstSettings(type: string, graph: Draft, id: string): Config {
     case 'branch': {
       const field = proposal ? refTo(proposal.id, outputsOf(proposal)[0]?.path ?? '') : { $ref: '' }
       const conditions = [{ field, operator: 'equals', value: '' }]
-      return { cases: [{ name: 'case_1', label: 'First case', match: 'all', conditions }] }
+      return { cases: [{ name: 'case_1', label: t('First case'), match: 'all', conditions }] }
     }
     case 'approval': {
       const shown = values(proposal ?? start)

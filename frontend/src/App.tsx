@@ -17,6 +17,7 @@ import { SettingsLayout } from './features/settings/SettingsLayout'
 import { System } from './features/settings/System'
 import { WorkflowList } from './features/workflows/WorkflowList'
 import { WorkflowPage } from './features/workflows/WorkflowPage'
+import { rich, t, useLanguage } from './i18n'
 import { PageHead } from './ui/kit'
 import { Notices } from './ui/notices'
 
@@ -49,6 +50,7 @@ export function makeQueryClient(): QueryClient {
 }
 
 export function App({ queries }: { queries: QueryClient }) {
+  useLanguage()
   return (
     <QueryClientProvider client={queries}>
       <Notices>
@@ -82,8 +84,8 @@ export function App({ queries }: { queries: QueryClient }) {
 
 function NotFound() {
   return (
-    <PageHead title="This page does not exist">
-      Go back to the <Link to="/">overview</Link>.
+    <PageHead title={t('This page does not exist')}>
+      {rich('Go back to the {overview}.', { overview: <Link to="/">{t('overview')}</Link> })}
     </PageHead>
   )
 }

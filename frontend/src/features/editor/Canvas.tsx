@@ -12,6 +12,7 @@ import {
 import type { Edge, EdgeChangeset, Node, NodeChangeset, NodeProps } from '@xyflow/react'
 import { TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { t } from '../../i18n'
 import { canConnect, connect, disconnect, linkId, removeSteps } from '../../workflow/edit'
 import type { Draft } from '../../workflow/edit'
 import { isTrigger, kindOf, portLabel, portsOf } from '../../workflow/nodeTypes'
@@ -74,7 +75,10 @@ export function Canvas({ graph, selected, problems, select, change, add }: Props
       target: link.target,
       selected: links.includes(linkId(link)),
       markerEnd: ARROW,
-      ariaLabel: `Connection from ${names.get(link.source)} to ${names.get(link.target)}`,
+      ariaLabel: t('Connection from {from} to {to}', {
+        from: names.get(link.source) ?? '',
+        to: names.get(link.target) ?? '',
+      }),
     }))
   }, [graph, links])
 
@@ -154,10 +158,17 @@ export function Canvas({ graph, selected, problems, select, change, add }: Props
       maxZoom={1.5}
       connectionRadius={32}
       ariaLabelConfig={{
-        'node.a11yDescription.default':
+        'node.a11yDescription.default': t(
           'Press Enter to open the settings, the arrow keys to move the step and Delete to remove it.',
-        'edge.a11yDescription.default':
+        ),
+        'edge.a11yDescription.default': t(
           'Press Enter to select the connection, Delete to remove it.',
+        ),
+        'controls.ariaLabel': t('Control Panel'),
+        'controls.zoomIn.ariaLabel': t('Zoom In'),
+        'controls.zoomOut.ariaLabel': t('Zoom Out'),
+        'controls.fitView.ariaLabel': t('Fit View'),
+        'handle.ariaLabel': t('Handle'),
       }}
     >
       <Background gap={24} size={1.25} color="var(--color-fill)" />
@@ -188,7 +199,7 @@ function Step({ data: { step, problem }, selected }: NodeProps<StepNode>) {
           <TriangleAlert
             size={16}
             className={`mt-0.5 shrink-0 ${problem === 'error' ? 'text-bad' : 'text-ink-soft'}`}
-            aria-label={problem === 'error' ? 'Has a problem' : 'Has a note'}
+            aria-label={problem === 'error' ? t('Has a problem') : t('Has a note')}
           />
         )}
       </div>

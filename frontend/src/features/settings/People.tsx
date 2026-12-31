@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { client, fieldErrors, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { useMe, useUsers } from '../../api/queries'
+import { t } from '../../i18n'
 import { Button, Dialog, ErrorNote, Field, Loading } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
 import { ALL_ROLES, ROLES } from './roles'
@@ -18,10 +19,10 @@ export function People() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2>People</h2>
+        <h2>{t('People')}</h2>
         <Button tone="primary" onClick={() => setOpen('new')}>
           <UserPlus size={17} aria-hidden />
-          Add person
+          {t('Add person')}
         </Button>
       </div>
       {users.isPending ? (
@@ -39,7 +40,7 @@ export function People() {
                 <p className="font-semibold">
                   {user.display_name}
                   {!user.is_active && (
-                    <span className="font-normal text-ink-soft">, cannot sign in</span>
+                    <span className="font-normal text-ink-soft">, {t('cannot sign in')}</span>
                   )}
                 </p>
                 <p className="wrap-anywhere text-ink-soft">{user.email}</p>
@@ -47,8 +48,11 @@ export function People() {
               <p className="min-w-0 flex-1 basis-40">
                 {user.roles.map((role) => ROLES[role]?.label ?? role).join(', ')}
               </p>
-              <Button aria-label={`Change ${user.display_name}`} onClick={() => setOpen(user)}>
-                Change
+              <Button
+                aria-label={t('Change {name}', { name: user.display_name })}
+                onClick={() => setOpen(user)}
+              >
+                {t('Change')}
               </Button>
             </li>
           ))}
@@ -90,7 +94,7 @@ function PersonDialog({ user, onClose }: { user: User | null; onClose: () => voi
     onSuccess: () => {
       void queries.invalidateQueries({ queryKey: ['users'] })
       void queries.invalidateQueries({ queryKey: ['me'] })
-      notify(user ? 'Changes saved' : `${name} was added`)
+      notify(user ? t('Changes saved') : t('{name} was added', { name }))
       onClose()
     },
   })
@@ -98,7 +102,7 @@ function PersonDialog({ user, onClose }: { user: User | null; onClose: () => voi
   const known = ['display_name', 'email', 'password'].some((field) => errors[field])
 
   return (
-    <Dialog title={user ? user.display_name : 'Add person'} onClose={onClose}>
+    <Dialog title={user ? user.display_name : t('Add person')} onClose={onClose}>
       <form
         className="space-y-5"
         onSubmit={(event) => {
@@ -107,7 +111,7 @@ function PersonDialog({ user, onClose }: { user: User | null; onClose: () => voi
         }}
       >
         {save.isError && !known && <ErrorNote error={save.error} />}
-        <Field label="Name" error={errors.display_name}>
+        <Field label={t('Name')} error={errors.display_name}>
           {(props) => (
             <input
               {...props}
@@ -120,7 +124,7 @@ function PersonDialog({ user, onClose }: { user: User | null; onClose: () => voi
           )}
         </Field>
         {!user && (
-          <Field label="Email" error={errors.email}>
+          <Field label={t('Email')} error={errors.email}>
             {(props) => (
               <input
                 {...props}
@@ -135,12 +139,12 @@ function PersonDialog({ user, onClose }: { user: User | null; onClose: () => voi
           </Field>
         )}
         <Field
-          label={user ? 'New password' : 'First password'}
+          label={user ? t('New password') : t('First password')}
           optional={user !== null}
           hint={
             user
-              ? 'At least 12 characters. It ends all sessions of this person.'
-              : 'At least 12 characters. Tell it to the person, who can change it later.'
+              ? t('At least 12 characters. It ends all sessions of this person.')
+              : t('At least 12 characters. Tell it to the person, who can change it later.')
           }
           error={errors.password}
         >
@@ -157,7 +161,7 @@ function PersonDialog({ user, onClose }: { user: User | null; onClose: () => voi
           )}
         </Field>
         <fieldset>
-          <legend className="mb-1.5 font-medium">Roles</legend>
+          <legend className="mb-1.5 font-medium">{t('Roles')}</legend>
           <div className="space-y-1.5">
             {ALL_ROLES.map((role) => (
               <label
@@ -185,15 +189,17 @@ function PersonDialog({ user, onClose }: { user: User | null; onClose: () => voi
             ))}
           </div>
           {roles.length === 0 && (
-            <p className="mt-1.5 text-small font-medium text-bad">Choose at least one role.</p>
+            <p className="mt-1.5 text-small font-medium text-bad">
+              {t('Choose at least one role.')}
+            </p>
           )}
         </fieldset>
         {user && !isMe && (
           <label className="flex cursor-pointer items-center justify-between gap-4">
             <span>
-              <span className="block font-medium">Can sign in</span>
+              <span className="block font-medium">{t('Can sign in')}</span>
               <span className="block text-small text-ink-soft">
-                Switching it off ends all sessions. The history stays.
+                {t('Switching it off ends all sessions. The history stays.')}
               </span>
             </span>
             <input
@@ -207,18 +213,18 @@ function PersonDialog({ user, onClose }: { user: User | null; onClose: () => voi
         )}
         {isMe && (
           <p className="text-small text-ink-soft">
-            This is your own account. Another administrator can take away your access.
+            {t('This is your own account. Another administrator can take away your access.')}
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={onClose}>{t('Close')}</Button>
           <Button
             type="submit"
             tone="primary"
             busy={save.isPending}
             disabled={save.isPending || roles.length === 0}
           >
-            {user ? 'Save changes' : 'Add person'}
+            {user ? t('Save changes') : t('Add person')}
           </Button>
         </div>
       </form>
