@@ -10,9 +10,9 @@ from pydantic import BaseModel, ValidationError
 from pydantic_core import ErrorDetails
 
 from paperline.domain.graph import MAX_EDGES, MAX_NODES, Graph, Node, Strict, Topology
-from paperline.domain.node_types import NODE_TYPES, Approval, Branch, NodeType, SendWebhook
+from paperline.domain.node_types import NODE_TYPES, Branch, NodeType, SendWebhook
 from paperline.domain.references import Ref, find_refs
-from paperline.domain.trust import NO_APPROVAL, NeededApprovals, is_ai
+from paperline.domain.trust import find_problems
 
 
 class Issue(BaseModel):
@@ -78,7 +78,7 @@ def validate_graph(graph: Graph, destinations: Collection[UUID] | None = None) -
 
     issues += _reachability(graph, topology, names)
     issues += _references(checked, topology, names)
-    issues += _ai_needs_approval(checked, topology, names)
+    issues += _needs_approval(checked, topology, names)
     issues += _open_ports(checked, topology, names)
     return issues
 
@@ -248,58 +248,31 @@ def _can_be_missing(
     return target in around.reachable_from(starts)
 
 
-def _ai_needs_approval(
+def _needs_approval(
     checked: dict[str, Checked], topology: Topology, names: dict[str, str]
 ) -> Iterator[Issue]:
-    """AI output must not leave the system before a person has seen and approved it.
-
-    1. Remove the approvals from the graph. No webhook may still be reachable from an AI node.
-    2. A webhook must not use a result that can contain something from the document or the AI. It
-       has to use the values of the approval, because these are the ones that the approver saw.
-    3. A webhook that sends values of an approval, or a result that repeats them, can run only after
-       "approved". Another way to it would start it as well after a rejection, because one live
-       connection is enough.
-    """
-    webhooks = {n: i.config for n, i in checked.items() if isinstance(i.config, SendWebhook)}
-    approvals = {n for n, item in checked.items() if isinstance(item.config, Approval)}
-    triggers = [n for n, item in checked.items() if item.kind.is_trigger]
-    unattended = topology.without(approvals)
-    without_approval: set[str] = set()
-    for ai_node in sorted(n for n, item in checked.items() if is_ai(item.kind.name)):
-        for webhook in sorted(webhooks.keys() & unattended.reachable_from([ai_node])):
-            without_approval.add(webhook)
-            yield _error(
-                "AI_WITHOUT_APPROVAL",
-                f"AI output from “{names[ai_node]}” can reach “{names[webhook]}” without an"
-                " approval. Put an approval between them.",
-                ai_node,
-                webhook,
-            )
-
-    needed = NeededApprovals({n: (item.kind.name, item.config) for n, item in checked.items()})
-    for webhook, config in sorted(webhooks.items()):
-        sources: set[str] = set()
-        for ref in find_refs(config):
-            sources |= needed.of(ref)
-            if NO_APPROVAL in needed.of(ref):
-                yield _error(
-                    "SENDS_UNSEEN_VALUE",
-                    f"“{names[webhook]}” sends “{ref.path}” directly from “{names[ref.node_id]}”."
-                    " Use the value from the approval, so that the approved value is sent.",
-                    webhook,
-                    ref.node_id,
-                )
-        # The first problem already says that a way without an approval exists.
-        for approval in sorted(sources & approvals) if webhook not in without_approval else ():
-            approved = [e for e in topology.outgoing[approval] if e.port == "approved"]
-            if webhook in topology.without(edges=approved).reachable_from(triggers):
-                yield _error(
-                    "SENDS_REJECTED_VALUE",
-                    f"“{names[webhook]}” sends values of “{names[approval]}”, but it can also run"
-                    " without this approval. Only “Approved” may lead to it.",
-                    webhook,
-                    approval,
-                )
+    """Nothing from a document or a model leaves the system before a person has approved it."""
+    steps = {node: (item.kind.name, item.config) for node, item in checked.items()}
+    for problem in find_problems(steps, topology):
+        webhook, source = f"“{names[problem.webhook]}”", f"“{names[problem.source]}”"
+        message = {
+            "AI_WITHOUT_APPROVAL": f"AI output from {source} can reach {webhook} without an"
+            " approval. Put an approval between them.",
+            "CONTENT_WITHOUT_APPROVAL": f"{webhook} can run after {source} without an approval, so"
+            " a document could start it. Put an approval between them.",
+            "UNSEEN_CHOICE": f"{source} looks at a value that nobody has approved, and decides"
+            f" whether {webhook} runs. Use the value from the approval, or put an approval between"
+            " them.",
+            "REJECTED_CHOICE": f"{source} looks at a value that can be rejected, and decides"
+            f" whether {webhook} runs. Only “Approved” may lead to {source}.",
+            "SENDS_UNSEEN_VALUE": f"{webhook} sends “{problem.path}” directly from {source}."
+            " Use the value from the approval, so that the approved value is sent.",
+            "SENDS_REJECTED_VALUE": f"{webhook} sends values of {source}, but it can also run"
+            " without this approval. Only “Approved” may lead to it.",
+        }[problem.code]
+        from_source = problem.code not in ("SENDS_UNSEEN_VALUE", "SENDS_REJECTED_VALUE")
+        nodes = [problem.source, problem.webhook]
+        yield _error(problem.code, message, *(nodes if from_source else reversed(nodes)))
 
 
 def _port_name(item: Checked, port: str) -> str:

@@ -1,5 +1,6 @@
 """The most important promise, on random workflows: nothing that a model or a document said leaves
-the system before a person has approved exactly this value.
+the system before a person has approved exactly this value. It cannot decide whether a message is
+sent either, not even one with a fixed text.
 
 The check before publishing looks at the graph. This test does not use its logic. It plays the
 workflows that were accepted and follows the values through each run.
@@ -49,7 +50,9 @@ def random_graph(rng: random.Random) -> Graph:
             ]
         before[node] = set(sources).union(*(before[source] for source in sources))
         usable = [f"{n}.{f}" for n in sorted(before[node]) for f in FIELDS[nodes[n][0]]]
-        value = ref(rng.choice(usable))
+        value: Any = ref(rng.choice(usable))
+        if kind == "webhook.send" and rng.random() < 0.4:
+            value = "a fixed text"
         nodes[node] = {
             "approval": ("approval", {"fields": [{"key": "x", "label": "X", "value": value}]}),
             "validate": ("validate", {"rules": [{"kind": "required", "field": value}]}),
@@ -76,16 +79,25 @@ def used(config: object) -> Iterator[tuple[str, str]]:
 def play(value: Graph, rng: random.Random) -> bool:
     """One run with random answers. Returns whether the webhook sent a value of an approval."""
     taken: dict[str, str] = {}
+    steered: dict[str, bool] = {}  # does it run because of something that nobody approved?
+    chosen: dict[str, bool] = {}  # was its output chosen by something that nobody approved?
     secret: set[tuple[str, str]] = set()  # said by a model or a document, and not approved
     sent = False
     for node in value.nodes:  # sources always come first
         incoming = [edge for edge in value.edges if edge.target == node.id]
-        if incoming and not any(taken.get(edge.source) == edge.port for edge in incoming):
+        live = [edge for edge in incoming if taken.get(edge.source) == edge.port]
+        if incoming and not live:
             continue
+        # One connection that is live without a doubtful choice is enough: it would run anyway.
+        steered[node.id] = bool(live) and all(steered[e.source] or chosen[e.source] for e in live)
         taken[node.id] = rng.choice(PORTS.get(node.type, ["out"]))
         repeats = any(item in secret for item in used(node.config))
+        chosen[node.id] = node.type == "ai.extract" or (
+            node.type in ("validate", "branch") and repeats
+        )
         if node.type == "webhook.send":
             assert not repeats, "a value left the system without an approval"
+            assert not steered[node.id], "a document or a model has started a message"
             for source, field in used(node.config):
                 if field.startswith("values."):
                     assert taken.get(source) == "approved"
@@ -93,6 +105,7 @@ def play(value: Graph, rng: random.Random) -> bool:
         elif node.type in ("ai.extract", "document.read"):
             secret |= {(node.id, field) for field in FIELDS[node.type]}
         elif node.type == "approval":
+            steered[node.id] = False  # now a person has decided how it goes on
             if repeats and taken[node.id] == "rejected":
                 secret.add((node.id, "values.x"))
         elif repeats:
@@ -102,7 +115,7 @@ def play(value: Graph, rng: random.Random) -> bool:
 
 def test_no_accepted_workflow_sends_a_value_that_nobody_approved() -> None:
     accepted = sent = 0
-    for seed in range(12_000):
+    for seed in range(20_000):
         rng = random.Random(seed)
         value = random_graph(rng)
         if any(issue.severity == "error" for issue in validate_graph(value)):

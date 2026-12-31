@@ -158,6 +158,56 @@ class TestAiNeedsApproval:
         )  # fmt: skip
         assert errors(value) == {"AI_WITHOUT_APPROVAL": ["extract", "send"]}
 
+    def test_a_choice_that_depends_on_the_document_cannot_start_a_webhook(self) -> None:
+        """No model and no value in the message, and still the document decides what is sent."""
+        words = {"field": ref("read.text"), "operator": "contains", "value": "urgent"}
+        urgent = {"name": "urgent", "label": "Urgent", "conditions": [words]}
+        fixed = {"destination_id": DESTINATION, "data": {"pay": "now"}}
+        value = graph(
+            {
+                "start": START, "read": READ, "choose": ("branch", {"cases": [urgent]}),
+                "send": ("webhook.send", fixed),
+            },
+            "start.out > read", "read.out > choose", "choose.urgent > send",
+        )  # fmt: skip
+        assert set(errors(value)) == {"CONTENT_WITHOUT_APPROVAL"}
+
+    def test_a_document_that_was_read_cannot_start_a_webhook(self) -> None:
+        fixed = {"destination_id": DESTINATION, "data": {"read": True}}
+        nodes = {"start": START, "read": READ, "send": ("webhook.send", fixed)}
+        assert set(errors(graph(nodes, "start.out > read", "read.out > send"))) == {
+            "CONTENT_WITHOUT_APPROVAL"
+        }
+        # Before the document is read, nothing of it can decide anything.
+        assert errors(graph(nodes, "start.out > read", "start.out > send")) == {}
+
+    @pytest.mark.parametrize("path", ["extract.total", "read.pages"])
+    def test_an_unseen_value_cannot_choose_the_webhook_after_an_approval(self, path: str) -> None:
+        """The approver saw one value. Another one must not decide which message is sent."""
+        shown = {"fields": [{"key": "start", "label": "File", "value": ref("start.filename")}]}
+        fixed = {"destination_id": DESTINATION, "data": {"pay": "now"}}
+        value = graph(
+            {
+                "start": START, "read": READ, "extract": EXTRACT, "approve": ("approval", shown),
+                "choose": branch(path), "send": ("webhook.send", fixed),
+            },
+            "start.out > read", "read.out > extract", "extract.out > approve",
+            "approve.approved > choose", "choose.high > send",
+        )  # fmt: skip
+        assert errors(value) == {"UNSEEN_CHOICE": ["choose", "send"]}
+
+    def test_an_approved_value_can_choose_the_webhook(self) -> None:
+        nodes = {
+            "start": START, "read": READ, "extract": EXTRACT, "approve": APPROVAL,
+            "choose": branch("approve.values.total"), "send": WEBHOOK,
+        }  # fmt: skip
+        edges = ["start.out > read", "read.out > extract", "extract.out > approve",
+                 "choose.high > send"]  # fmt: skip
+        assert errors(graph(nodes, *edges, "approve.approved > choose")) == {}
+        # After a rejection, the same value must not decide about a fixed message either.
+        nodes["send"] = ("webhook.send", {"destination_id": DESTINATION, "data": {"pay": "now"}})
+        assert set(errors(graph(nodes, *edges, "approve.rejected > choose"))) == {"REJECTED_CHOICE"}
+
     def test_a_way_around_the_approval_is_refused(self) -> None:
         nodes = {
             "start": START, "read": READ, "extract": EXTRACT,
