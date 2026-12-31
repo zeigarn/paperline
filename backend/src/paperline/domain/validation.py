@@ -12,7 +12,7 @@ from pydantic_core import ErrorDetails
 from paperline.domain.graph import MAX_EDGES, MAX_NODES, Graph, Node, Strict, Topology
 from paperline.domain.node_types import NODE_TYPES, Approval, Branch, NodeType, SendWebhook
 from paperline.domain.references import Ref, find_refs
-from paperline.domain.trust import is_ai, unapproved
+from paperline.domain.trust import NO_APPROVAL, NeededApprovals, is_ai
 
 
 class Issue(BaseModel):
@@ -256,8 +256,9 @@ def _ai_needs_approval(
     1. Remove the approvals from the graph. No webhook may still be reachable from an AI node.
     2. A webhook must not use a result that can contain something from the document or the AI. It
        has to use the values of the approval, because these are the ones that the approver saw.
-    3. A webhook that sends values of an approval can run only after "approved". Another way to it
-       would start it as well after a rejection, because one live connection is enough.
+    3. A webhook that sends values of an approval, or a result that repeats them, can run only after
+       "approved". Another way to it would start it as well after a rejection, because one live
+       connection is enough.
     """
     webhooks = {n: i.config for n, i in checked.items() if isinstance(i.config, SendWebhook)}
     approvals = {n for n, item in checked.items() if isinstance(item.config, Approval)}
@@ -275,11 +276,12 @@ def _ai_needs_approval(
                 webhook,
             )
 
-    untrusted = unapproved({n: (item.kind.name, item.config) for n, item in checked.items()})
+    needed = NeededApprovals({n: (item.kind.name, item.config) for n, item in checked.items()})
     for webhook, config in sorted(webhooks.items()):
-        sources = {ref.node_id for ref in find_refs(config) if ref.path.startswith("values.")}
+        sources: set[str] = set()
         for ref in find_refs(config):
-            if ref.node_id in untrusted:
+            sources |= needed.of(ref)
+            if NO_APPROVAL in needed.of(ref):
                 yield _error(
                     "SENDS_UNSEEN_VALUE",
                     f"“{names[webhook]}” sends “{ref.path}” directly from “{names[ref.node_id]}”."

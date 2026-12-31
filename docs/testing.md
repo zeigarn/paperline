@@ -7,7 +7,7 @@ the commands before you rely on them.
 
 | Level | What | How to start |
 | --- | --- | --- |
-| Rules of the engine | Random graphs in random orders ([Hypothesis](https://hypothesis.readthedocs.io)): every run ends, the order does not change the result, a skipped step never runs | `uv run pytest tests/domain` |
+| Rules of the engine | Random graphs in random orders ([Hypothesis](https://hypothesis.readthedocs.io)): every run ends, the order does not change the result, a skipped step never runs. Thousands of random workflows: no value leaves without an approval | `uv run pytest tests/domain` |
 | Engine with PostgreSQL | Real parallel transactions, lost workers, late results | `uv run pytest tests/integration` |
 | Crashes | Real worker processes that are killed | `uv run pytest tests/integration/test_crashes.py` |
 | API | Every route with every role, errors, sessions, uploads | `uv run pytest tests/api` |
@@ -29,8 +29,8 @@ From the CI run of 31 December 2026 on Ubuntu, with Python 3.12, PostgreSQL 18 a
 
 | Tests | Result |
 | --- | --- |
-| Backend | 363 passed. Coverage with branches: 92 % |
-| Interface | 64 passed |
+| Backend | 405 passed. Coverage with branches: 92 % |
+| Interface | 66 passed |
 | Browser, with three workers | 59 passed |
 | Restart | 2 requests for the interrupted webhook, 1 message, nothing lost |
 | Backup | Everything back after deleting all data |

@@ -198,3 +198,9 @@ def test_the_status_says_what_to_do(
     status = ollama.provider().status()
     assert status.available is available
     assert part in status.detail
+
+
+def test_a_password_in_the_address_is_not_shown() -> None:
+    status = OllamaProvider("http://person:secret@127.0.0.1:1", "qwen3:8b", 16_384).status()
+    assert "127.0.0.1:1" in status.detail
+    assert "secret" not in status.detail

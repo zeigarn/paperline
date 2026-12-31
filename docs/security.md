@@ -65,8 +65,9 @@ document before anything leaves the system. See [models.md](models.md) for the m
 - `ip.is_global` in Python is `True` for multicast addresses, and for `64:ff9b::7f00:1`, which leads
   to `127.0.0.1` in networks with NAT64. The guard refuses these groups itself.
 - The message of a rule repeats a value: "98765.43 is above the maximum". So a rule that checks the
-  answer of a model is as little trusted as the model itself. The first version of the check before
-  publishing forgot this.
+  answer of a model is as little trusted as the model itself. A rule that checks a rejected value must
+  not make it approved either. The first versions of the check before publishing forgot both. Now
+  [thousands of random workflows](../backend/tests/domain/test_trust.py) are played for every change.
 - The time limits of HTTP libraries usually count for each single read. A server that sends one byte
   every few seconds never reaches them. Every request here has one limit for everything together.
 - Python and the HTTP library encode "straße.de" differently, and only one of the two is the domain

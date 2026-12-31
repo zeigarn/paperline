@@ -55,16 +55,19 @@ def count_attempt(session: Session, kind: str, value: str) -> int:
             },
         )
     )
-    _clean_up(session, key)
     return 0
 
 
-def _clean_up(session: Session, key: bytes) -> None:
+def forget_old_attempts(session: Session) -> None:
     """Attempts with invented addresses must not fill the table. After this time, every block has
-    ended, because the longest one is not longer."""
+    ended, because the longest one is not longer.
+
+    Has to be the last step of a transaction. It locks rows of others, who would wait for this
+    transaction, and this one must not wait for them.
+    """
     old = (
         select(LoginThrottle.key)
-        .where(LoginThrottle.updated_at < func.now() - FORGET_AFTER, LoginThrottle.key != key)
+        .where(LoginThrottle.updated_at < func.now() - FORGET_AFTER)
         .limit(100)
         .with_for_update(skip_locked=True)
     )

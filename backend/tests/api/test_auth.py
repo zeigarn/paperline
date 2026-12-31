@@ -5,9 +5,9 @@ from typing import ClassVar
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import create_engine, func, select, update
 
-from paperline.persistence.database import SessionFactory
+from paperline.persistence.database import SessionFactory, make_session_factory
 from paperline.persistence.models import AuditEvent, LoginThrottle, User, UserSession
 from paperline.security.passwords import hash_password
 from paperline.security.throttle import count_attempt
@@ -141,6 +141,30 @@ def test_a_password_that_was_replaced_cannot_open_a_session(
                 signing_in.result(timeout=0.5)
             user.password_hash = hash_password("another long password")
         assert signing_in.result() == 401
+
+
+def test_changing_a_password_needs_only_one_connection_at_a_time(
+    app: FastAPI, session_factory: SessionFactory, database_url: str
+) -> None:
+    """A request that waits for a second one could block the whole application with a few others."""
+    email = add_account(session_factory, "operator")
+    engine = create_engine(database_url, pool_size=1, max_overflow=0, pool_timeout=1)
+    app.state.session_factory = make_session_factory(engine)
+    client = TestClient(app)
+    assert client.post(LOGIN, json={"email": email, "password": PASSWORD}).status_code == 200
+    body = {"current_password": PASSWORD, "new_password": "another long password"}
+    assert client.post("/api/v1/auth/password", json=body).status_code == 204
+    engine.dispose()
+
+
+def test_an_unknown_account_does_not_answer_faster_because_nobody_waits(
+    app: FastAPI, session_factory: SessionFactory
+) -> None:
+    """A wrong password must not wait for the row of the user, which only a real account has."""
+    email = add_account(session_factory, "operator")
+    with session_factory.begin() as session, ThreadPoolExecutor(1) as pool:
+        session.scalars(select(User).where(User.email == email).with_for_update()).one()
+        assert pool.submit(attempt, app, email).result(timeout=5) == 401
 
 
 def test_the_current_password_cannot_be_guessed_in_an_open_session(sign_in: SignIn) -> None:

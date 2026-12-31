@@ -197,7 +197,8 @@ function Limits({
         {number('timeout_seconds', 'Seconds for one attempt', defaults.timeout_seconds, 600)}
         {number('max_attempts', 'Attempts', defaults.max_attempts, 10)}
         <p className="text-ink-soft">
-          Only problems that can pass, such as a busy model, are tried again.
+          Only problems that can pass, such as a busy model, are tried again. If a worker
+          disappears, every step is started up to three times.
         </p>
       </div>
     </details>
