@@ -13,6 +13,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.PAPERLINE_URL ?? 'http://localhost:8088',
     channel: process.env.PAPERLINE_BROWSER_CHANNEL,
+    actionTimeout: 10_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

@@ -6,9 +6,10 @@ from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ValidationError
+from pydantic_core import ErrorDetails
 
 from paperline.domain.graph import MAX_EDGES, MAX_NODES, Graph, Node, Strict, Topology
-from paperline.domain.node_types import NODE_TYPES, Approval, NodeType, SendWebhook
+from paperline.domain.node_types import NODE_TYPES, Approval, Branch, NodeType, SendWebhook
 from paperline.domain.references import Ref, find_refs
 
 
@@ -95,13 +96,32 @@ def _check_settings(node: Node) -> Checked | list[Issue]:
         return [
             _error(
                 "INVALID_SETTINGS",
-                f"“{node.name}”: {item['msg'].removeprefix('Value error, ')}",
+                f"“{node.name}”: {_explain(item)}",
                 node.id,
-                path=[part for part in item["loc"] if part not in ("function-plain",)],
+                path=list(item["loc"]),
             )
             for item in error.errors(include_url=False, include_input=False)
         ]
     return Checked(node, kind, config, kind.ports(config))
+
+
+def _explain(error: ErrorDetails) -> str:
+    """The messages of Pydantic are for developers. These are for the person at the editor."""
+    kind, last = error["type"], error["loc"][-1] if error["loc"] else ""
+    if kind == "string_pattern_mismatch" and last == "$ref":
+        return "Choose a value."
+    if kind == "string_pattern_mismatch":
+        return "A name has small letters, digits and _, and starts with a letter."
+    if kind == "too_short":
+        return f"Add at least {error['ctx']['min_length']}."
+    simple = {
+        "missing": "Something is missing here.",
+        "string_too_short": "This must not be empty.",
+        "uuid_parsing": "Choose a destination.",
+        "decimal_parsing": "This is not a number.",
+        "extra_forbidden": f"The setting “{last}” does not exist.",
+    }
+    return simple.get(kind, error["msg"].removeprefix("Value error, "))
 
 
 def _edges(graph: Graph, checked: dict[str, Checked], names: dict[str, str]) -> Iterator[Issue]:
@@ -260,6 +280,18 @@ def _ai_needs_approval(
                 )
 
 
+def _port_name(item: Checked, port: str) -> str:
+    """The same names as in the interface."""
+    if isinstance(item.config, Branch):
+        return next((case.label for case in item.config.cases if case.name == port), "Otherwise")
+    return {
+        "unresolved": "No usable answer",
+        "valid": "All checks pass",
+        "invalid": "A check fails",
+        "approved": "Approved",
+    }.get(port, "Next")
+
+
 def _open_ports(
     checked: dict[str, Checked], topology: Topology, names: dict[str, str]
 ) -> Iterator[Issue]:
@@ -270,9 +302,9 @@ def _open_ports(
             if port not in connected and port != "rejected":
                 yield _warning(
                     "OPEN_PORT",
-                    f"“{names[node_id]}”: the path ends after “{port}”."
+                    f"“{names[node_id]}”: Nothing follows after “{_port_name(item, port)}”."
                     + (
-                        " Without it, an unusable AI answer fails the run."
+                        " An unusable answer of the model fails the run."
                         if port == "unresolved"
                         else ""
                     ),

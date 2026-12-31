@@ -17,18 +17,20 @@ const PAGES: {
   role: 'operator' | 'approver' | 'admin'
   path: string
   id?: string
+  end?: string
 }[] = [
   { name: 'runs', role: 'operator', path: '/runs' },
   { name: 'a failed run', role: 'operator', path: '/runs/', id: '/runs?status=failed' },
   { name: 'a waiting run', role: 'operator', path: '/runs/', id: '/runs?status=waiting' },
   { name: 'workflows', role: 'operator', path: '/workflows' },
   { name: 'a workflow', role: 'operator', path: '/workflows/', id: '/workflows' },
+  { name: 'the editor', role: 'operator', path: '/workflows/', id: '/workflows', end: '/edit' },
   { name: 'records', role: 'operator', path: '/records' },
   { name: 'approvals', role: 'approver', path: '/approvals' },
   { name: 'an approval', role: 'approver', path: '/approvals/', id: '/approvals' },
 ]
 
-for (const { name, role, path, id } of PAGES)
+for (const { name, role, path, id, end = '' } of PAGES)
   test.describe(name, () => {
     test.use({ storageState: sessionOf(role) })
     test('is accessible, fits the screen and reports no error', async ({ page, request }) => {
@@ -38,7 +40,7 @@ for (const { name, role, path, id } of PAGES)
       })
       page.on('pageerror', (error) => problems.push(error.message))
 
-      await page.goto(path + (id ? await first(request, id) : ''))
+      await page.goto(path + (id ? await first(request, id) : '') + end)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(page.getByText(/^Loading/)).toHaveCount(0)
 

@@ -34,6 +34,7 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
       - run: docker run --detach --name ollama --publish 127.0.0.1:11434:11434 ollama/ollama:0.40.26
+      - run: until docker exec ollama ollama list; do sleep 1; done
       - run: docker exec ollama ollama pull "$PAPERLINE_OLLAMA_MODEL"
       - name: The machine
         run: nproc && grep "model name" /proc/cpuinfo | uniq && free -h

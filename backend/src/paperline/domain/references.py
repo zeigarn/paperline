@@ -5,7 +5,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, JsonValue, Tag
 
 PATTERN = r"^nodes\.([a-z][a-z0-9_]{0,39})\.output\.([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,3})$"
 
@@ -30,7 +30,11 @@ class Ref(BaseModel):
 
 
 type Scalar = str | int | float | bool | None
-type Value = Ref | Scalar
+# The tag makes sure that a wrong reference gives one message, not one for each type of the union.
+type Value = Annotated[
+    Annotated[Ref, Tag("ref")] | Annotated[Scalar, Tag("fixed")],
+    Discriminator(lambda value: "ref" if isinstance(value, dict | Ref) else "fixed"),
+]
 
 
 @dataclass(frozen=True)
