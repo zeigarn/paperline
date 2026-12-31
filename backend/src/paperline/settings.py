@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     # AI
     ai_provider: Literal["ollama", "mock"] = "ollama"
     ollama_url: str = "http://localhost:11434"
-    ollama_model: str = "qwen3:8b"
+    ollama_model: str = "qwen3:4b"
     ollama_context_tokens: int = Field(default=16_384, ge=2048)
 
     # Webhooks. The exception is for the demo receiver only and is empty by default.

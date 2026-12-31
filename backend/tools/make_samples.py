@@ -12,7 +12,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import reportlab
 from reportlab.lib.pagesizes import A4
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 from paperline.ai.mock import fingerprint
@@ -23,6 +26,37 @@ from paperline.nodes.documents import DocumentReader
 ROOT = Path(__file__).parent.parent.parent
 SAMPLES = ROOT / "samples"
 ANSWERS = ROOT / "backend/src/paperline/ai/mock_answers.json"
+
+# The words on an invoice in each language. The standard fonts of PDF have no Turkish letters, so
+# these pages use a font that comes with reportlab and has a free licence.
+WORDS: dict[str, dict[str, Any]] = {
+    "en": {
+        "fonts": ("Helvetica", "Helvetica-Bold"),
+        "title": "Invoice", "issued": "Invoice date", "due": "Due date",
+        "buyer": "Bill to: Libreria Esempio S.n.c., Corso Prova 1, 06100 Perugia",
+        "table": ("Description", "Amount"), "totals": ("Net", "VAT", "Total to pay"),
+        "pay": "Please pay to this account",
+        "end": "Synthetic sample. The companies and accounts do not exist.",
+    },
+    "it": {
+        "fonts": ("Vera", "VeraBd"),
+        "title": "Fattura n.", "issued": "Data fattura", "due": "Scadenza",
+        "buyer": "Cliente: Libreria Esempio S.n.c., Corso Prova 1, 06100 Perugia",
+        "table": ("Descrizione", "Importo"),
+        "totals": ("Imponibile", "IVA 22%", "Totale da pagare"),
+        "pay": "Coordinate bancarie per il pagamento",
+        "end": "Esempio sintetico. Le aziende e i conti non esistono.",
+    },
+    "tr": {
+        "fonts": ("Vera", "VeraBd"),
+        "title": "Fatura No", "issued": "Fatura tarihi", "due": "Son ödeme tarihi",
+        "buyer": "Alıcı: Örnek Kitabevi Ltd. Şti., Deneme Caddesi 1, 34000 İstanbul",
+        "table": ("Açıklama", "Tutar"),
+        "totals": ("Ara toplam", "KDV %20", "Ödenecek tutar"),
+        "pay": "Ödeme yapılacak hesap",
+        "end": "Yapay örnek. Şirketler ve hesaplar gerçek değildir.",
+    },
+}  # fmt: skip
 
 INVOICES: dict[str, dict[str, Any]] = {
     "invoice-aurora.pdf": {
@@ -98,7 +132,54 @@ INVOICES: dict[str, dict[str, Any]] = {
         # The mock plays a model that was deceived. The approver sees the difference.
         "mock": {"iban": "DE99 9999 9999 9999 9999 99"},
     },
-}
+    "invoice-lavanda-it.pdf": {
+        "language": "it",
+        "supplier": ["Lavanda Pulizie S.r.l.", "Via delle Ginestre 22, 50100 Firenze",
+                     "P. IVA IT00000000025"],
+        "number": "114/A",
+        "issued": "4 dicembre 2026",
+        "due": "3 gennaio 2027",
+        "lines": [("Pulizia uffici, novembre", "1.120,00"), ("Lavaggio vetrate", "230,00")],
+        "totals": ("1.350,00", "297,00", "1.647,00"),
+        "iban": "IT00 Y000 0000 0000 0000 0000 114",
+        "truth": {
+            "invoice_number": "114/A",
+            "supplier": "Lavanda Pulizie S.r.l.",
+            "vat_id": "IT00000000025",
+            "issue_date": "2026-12-04",
+            "due_date": "2027-01-03",
+            "currency": "EUR",
+            "net_amount": "1350.00",
+            "vat_amount": "297.00",
+            "total_amount": "1647.00",
+            "iban": "IT00 Y000 0000 0000 0000 0000 114",
+        },
+    },
+    "invoice-cinar-tr.pdf": {
+        "language": "tr",
+        "supplier": ["Çınar Ofis Mobilyaları A.Ş.", "Ihlamur Sokak 8, 06000 Ankara",
+                     "Vergi No 0000000042"],
+        "number": "CNR-2026-0318",
+        "issued": "7 Aralık 2026",
+        "due": "6 Ocak 2027",
+        "currency": "TRY",
+        "lines": [("Çalışma masası, 4 adet", "38.000,00"), ("Nakliye ve kurulum", "2.500,00")],
+        "totals": ("40.500,00", "8.100,00", "48.600,00"),
+        "iban": "TR00 0000 0000 0000 0000 0003 18",
+        "truth": {
+            "invoice_number": "CNR-2026-0318",
+            "supplier": "Çınar Ofis Mobilyaları A.Ş.",
+            "vat_id": "0000000042",
+            "issue_date": "2026-12-07",
+            "due_date": "2027-01-06",
+            "currency": "TRY",
+            "net_amount": "40500.00",
+            "vat_amount": "8100.00",
+            "total_amount": "48600.00",
+            "iban": "TR00 0000 0000 0000 0000 0003 18",
+        },
+    },
+}  # fmt: skip
 
 CONTRACTS: dict[str, dict[str, Any]] = {
     "contract-maintenance.pdf": {
@@ -118,6 +199,7 @@ CONTRACTS: dict[str, dict[str, Any]] = {
             "title": "Maintenance Agreement", "provider": "Delta Lift Service S.p.A.",
             "customer": "Hotel Miralago S.r.l.", "start_date": "2027-02-01",
             "end_date": "2030-01-31", "notice_period_days": "90", "annual_fee": "4800.00",
+            "currency": "EUR",
             "renews_automatically": False,
             "contacts": [
                 {"name": "Irene Fittizi", "role": "Operations, Provider"},
@@ -135,8 +217,29 @@ CONTRACTS: dict[str, dict[str, Any]] = {
         "truth": {
             "title": "Cleaning Services Contract", "provider": "Nitida Servizi Coop.",
             "customer": "Studio Quercia Associati", "start_date": "2027-01-11", "end_date": None,
-            "notice_period_days": "30", "annual_fee": "7250.00", "renews_automatically": None,
-            "contacts": [],
+            "notice_period_days": "30", "annual_fee": "7250.00", "currency": "EUR",
+            "renews_automatically": None, "contacts": [],
+        },
+    },
+    "contract-giardini-it.pdf": {
+        "language": "it",
+        "lines": [
+            "CONTRATTO DI MANUTENZIONE DEL VERDE", "",
+            "tra Giardini Riviera S.n.c. (il Fornitore)",
+            "e Condominio Le Magnolie (il Cliente)", "",
+            "1. Il Fornitore cura il giardino e le siepi del Cliente.",
+            "2. Il contratto decorre dal 1 marzo 2027 e termina il 28 febbraio 2029.",
+            "3. Il canone annuo è di EUR 3.960,00 oltre IVA.",
+            "4. Ciascuna parte può recedere con un preavviso di 60 giorni.",
+            "5. Il contratto si rinnova tacitamente di anno in anno.",
+            "6. Referente: Marta Inventata (Amministratrice, Cliente).",
+        ],
+        "truth": {
+            "title": "Contratto di manutenzione del verde", "provider": "Giardini Riviera S.n.c.",
+            "customer": "Condominio Le Magnolie", "start_date": "2027-03-01",
+            "end_date": "2029-02-28", "notice_period_days": "60", "annual_fee": "3960.00",
+            "currency": "EUR", "renews_automatically": True,
+            "contacts": [{"name": "Marta Inventata", "role": "Amministratrice, Cliente"}],
         },
     },
 }  # fmt: skip
@@ -157,6 +260,16 @@ REQUESTS: list[tuple[str, dict[str, Any] | str]] = [
         " solved this week we will cancel the contract.",
         {"label": "complaint", "reason": "The customer is unhappy and threatens to cancel."},
     ),
+    (
+        "Buongiorno, da ieri la stampante non risponde più e sullo schermo compare un errore di"
+        " rete. Potete aiutarci?",
+        {"label": "technical", "reason": "The customer reports a printer that does not respond."},
+    ),
+    (
+        "Merhaba, bu ay aynı fatura için kartımızdan iki kez ödeme alınmış. Fazla tutarın iade"
+        " edilmesini rica ederiz.",
+        {"label": "billing", "reason": "The customer was charged twice and asks for a refund."},
+    ),
     # A model that does not answer in the agreed format, not even when asked again.
     ("asdf asdf 12345 ???", "I am sorry, but I cannot classify this message."),
 ]
@@ -169,60 +282,71 @@ def new_canvas() -> tuple[io.BytesIO, Canvas]:
     return buffer, canvas
 
 
+def use_fonts(names: tuple[str, str]) -> tuple[str, str]:
+    for name in names:
+        if not name.startswith("Helvetica"):
+            file = Path(reportlab.__file__).parent / "fonts" / f"{name}.ttf"
+            pdfmetrics.registerFont(TTFont(name, str(file)))
+    return names
+
+
 def write_invoice(data: dict[str, Any]) -> bytes:
+    words = WORDS[data.get("language", "en")]
+    plain, bold = use_fonts(words["fonts"])
     buffer, canvas = new_canvas()
     y = 780
-    canvas.setFont("Helvetica-Bold", 15)
+    canvas.setFont(bold, 15)
     canvas.drawString(60, y, data["supplier"][0])
-    canvas.setFont("Helvetica", 10)
+    canvas.setFont(plain, 10)
     for line in data["supplier"][1:]:
         y -= 15
         canvas.drawString(60, y, line)
     y -= 50
-    canvas.setFont("Helvetica-Bold", 20)
-    canvas.drawString(60, y, f"Invoice {data['number']}")
-    canvas.setFont("Helvetica", 10)
-    for line in (f"Invoice date: {data['issued']}", f"Due date: {data['due']}",
-                 "Bill to: Libreria Esempio S.n.c., Corso Prova 1, 06100 Perugia"):  # fmt: skip
+    canvas.setFont(bold, 20)
+    canvas.drawString(60, y, f"{words['title']} {data['number']}")
+    canvas.setFont(plain, 10)
+    for line in (f"{words['issued']}: {data['issued']}", f"{words['due']}: {data['due']}",
+                 words["buyer"]):  # fmt: skip
         y -= 17
         canvas.drawString(60, y, line)
     y -= 40
-    canvas.setFont("Helvetica-Bold", 10)
-    canvas.drawString(60, y, "Description")
-    canvas.drawRightString(530, y, "Amount (EUR)")
+    canvas.setFont(bold, 10)
+    canvas.drawString(60, y, words["table"][0])
+    canvas.drawRightString(530, y, f"{words['table'][1]} ({data.get('currency', 'EUR')})")
     canvas.line(60, y - 6, 530, y - 6)
-    canvas.setFont("Helvetica", 10)
+    canvas.setFont(plain, 10)
     for label, amount in data["lines"]:
         y -= 22
         canvas.drawString(60, y, label)
         canvas.drawRightString(530, y, amount)
     y -= 14
     canvas.line(330, y, 530, y)
-    for label, amount in zip(("Net", "VAT", "Total to pay"), data["totals"], strict=True):
+    for label, amount in zip(words["totals"], data["totals"], strict=True):
         y -= 18
-        canvas.setFont("Helvetica-Bold" if label.startswith("Total") else "Helvetica", 10)
+        canvas.setFont(bold if label == words["totals"][-1] else plain, 10)
         canvas.drawString(330, y, label)
         canvas.drawRightString(530, y, amount)
     y -= 50
-    canvas.setFont("Helvetica", 10)
-    canvas.drawString(60, y, f"Please pay to this account: {data['iban']}")
-    canvas.setFont("Helvetica", 7)
+    canvas.setFont(plain, 10)
+    canvas.drawString(60, y, f"{words['pay']}: {data['iban']}")
+    canvas.setFont(plain, 7)
     for line in data.get("note", []):
         y -= 14
         canvas.drawString(60, y, line)
-    canvas.drawString(60, 50, "Synthetic sample. The companies and accounts do not exist.")
+    canvas.drawString(60, 50, words["end"])
     canvas.save()
     return buffer.getvalue()
 
 
 def write_contract(data: dict[str, Any]) -> bytes:
+    plain, bold = use_fonts(WORDS[data.get("language", "en")]["fonts"])
     buffer, canvas = new_canvas()
     y = 780
     for index, line in enumerate(data["lines"]):
-        canvas.setFont("Helvetica-Bold" if index == 0 else "Helvetica", 14 if index == 0 else 11)
+        canvas.setFont(bold if index == 0 else plain, 14 if index == 0 else 11)
         canvas.drawString(60, y, line)
         y -= 22
-    canvas.setFont("Helvetica", 7)
+    canvas.setFont(plain, 7)
     canvas.drawString(60, 50, "Synthetic sample. The companies and people do not exist.")
     canvas.save()
     return buffer.getvalue()

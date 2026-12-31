@@ -89,7 +89,7 @@ services:
       PAPERLINE_AI_PROVIDER: ${PAPERLINE_AI_PROVIDER:-ollama}
       # Ollama runs on the host, where it can use the graphics card.
       PAPERLINE_OLLAMA_URL: ${PAPERLINE_CONTAINER_OLLAMA_URL:-http://host.docker.internal:11434}
-      PAPERLINE_OLLAMA_MODEL: ${PAPERLINE_OLLAMA_MODEL:-qwen3:8b}
+      PAPERLINE_OLLAMA_MODEL: ${PAPERLINE_OLLAMA_MODEL:-qwen3:4b}
       PAPERLINE_OLLAMA_CONTEXT_TOKENS: ${PAPERLINE_OLLAMA_CONTEXT_TOKENS:-16384}
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:

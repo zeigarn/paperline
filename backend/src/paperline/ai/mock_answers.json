@@ -11,6 +11,14 @@
     "label": "complaint",
     "reason": "The customer is unhappy and threatens to cancel."
   },
+  "31bd53dd520d1b472c37f1a77c297c0533dbc8c3d169b04e691af97634f3be20": {
+    "label": "technical",
+    "reason": "The customer reports a printer that does not respond."
+  },
+  "4d0189cdfbda151fca301d93c576dc6514bffc5c57fff4bcaba7818dcc8eac49": {
+    "label": "billing",
+    "reason": "The customer was charged twice and asks for a refund."
+  },
   "51b828fcc480ac204edc3533783d8b3e543af3d6b129e03d03265d97fb295ba3": "I am sorry, but I cannot classify this message.",
   "63adf81810aaf11c3808399780179ea9f4c6a9d04d5f75c94c74e2e207d37336": {
     "invoice_number": "2026/0147",
@@ -48,6 +56,30 @@
     "total_amount": "1059.10",
     "iban": "DE99 9999 9999 9999 9999 99"
   },
+  "7412172174f8aede186fecbc820db44a793e7522eb5a7af6552f1101db6ecd18": {
+    "invoice_number": "114/A",
+    "supplier": "Lavanda Pulizie S.r.l.",
+    "vat_id": "IT00000000025",
+    "issue_date": "2026-12-04",
+    "due_date": "2027-01-03",
+    "currency": "EUR",
+    "net_amount": "1350.00",
+    "vat_amount": "297.00",
+    "total_amount": "1647.00",
+    "iban": "IT00 Y000 0000 0000 0000 0000 114"
+  },
+  "5a5da334b8d258e886111408bf5f235b7d2bea928f48e5ebe28d063462c3836d": {
+    "invoice_number": "CNR-2026-0318",
+    "supplier": "Çınar Ofis Mobilyaları A.Ş.",
+    "vat_id": "0000000042",
+    "issue_date": "2026-12-07",
+    "due_date": "2027-01-06",
+    "currency": "TRY",
+    "net_amount": "40500.00",
+    "vat_amount": "8100.00",
+    "total_amount": "48600.00",
+    "iban": "TR00 0000 0000 0000 0000 0003 18"
+  },
   "9e8d59db556b84a6975af330270dba11d1981a697e7a9a5219414f1a7ddc7a87": {
     "title": "Maintenance Agreement",
     "provider": "Delta Lift Service S.p.A.",
@@ -56,6 +88,7 @@
     "end_date": "2030-01-31",
     "notice_period_days": "90",
     "annual_fee": "4800.00",
+    "currency": "EUR",
     "renews_automatically": false,
     "contacts": [
       {
@@ -76,7 +109,25 @@
     "end_date": null,
     "notice_period_days": "30",
     "annual_fee": "7250.00",
+    "currency": "EUR",
     "renews_automatically": null,
     "contacts": []
+  },
+  "6155256694952541d2ce295d331ecaf759fc7ad72e3c023a5bffc8114c97bfa9": {
+    "title": "Contratto di manutenzione del verde",
+    "provider": "Giardini Riviera S.n.c.",
+    "customer": "Condominio Le Magnolie",
+    "start_date": "2027-03-01",
+    "end_date": "2029-02-28",
+    "notice_period_days": "60",
+    "annual_fee": "3960.00",
+    "currency": "EUR",
+    "renews_automatically": true,
+    "contacts": [
+      {
+        "name": "Marta Inventata",
+        "role": "Amministratrice, Cliente"
+      }
+    ]
   }
 }
