@@ -94,7 +94,7 @@ jobs:
         run: npm run api && git diff --exit-code src/api/schema.d.ts
       - run: npm audit --omit=dev
 
-  # The application as it is installed: built images, a real browser, three workers.
+  # The application as it is installed: built images, three browsers, three workers.
   complete-application:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -113,7 +113,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
         working-directory: frontend
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
         working-directory: frontend
       - run: npm run e2e
         working-directory: frontend

@@ -22,6 +22,10 @@ export async function startWithDocument(page: Page, workflow: string, file: stri
     .click()
   await page.getByLabel('Document').setInputFiles(file)
   await page.getByRole('button', { name: 'Start run' }).click()
+  // Another test may have used the same file, and then the page asks.
+  const again = page.getByRole('button', { name: 'Start anyway' })
+  await expect(again.or(page.getByRole('button', { name: 'Cancel run' }))).toBeVisible()
+  if (await again.isVisible()) await again.click()
   await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}/)
   return new URL(page.url()).pathname
 }
