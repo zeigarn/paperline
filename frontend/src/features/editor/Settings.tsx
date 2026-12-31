@@ -739,8 +739,10 @@ function ApprovalForm(props: FormProps) {
     instructions: string
     fields: ShownField[]
     allow_self_approval: boolean
+    unique_by: string[]
   }>(props)
   const fields = config.fields ?? []
+  const unique = config.unique_by ?? []
   const taken = (field?: ShownField) =>
     fields.filter((item) => item !== field).map((item) => item.key)
   return (
@@ -764,7 +766,13 @@ function ApprovalForm(props: FormProps) {
           label: 'New value',
           value: NO_VALUE,
         })}
-        onChange={(next) => set({ fields: next })}
+        onChange={(next, removed) =>
+          set({
+            fields: next,
+            // A value that is not shown any more cannot identify the case.
+            ...(removed && { unique_by: unique.filter((key) => key !== removed.key) }),
+          })
+        }
       >
         {(field, update, index) => (
           <>
@@ -795,6 +803,35 @@ function ApprovalForm(props: FormProps) {
           </>
         )}
       </ListInput>
+      {fields.length > 0 && (
+        <fieldset>
+          <legend className="font-medium">Warn if these values were approved before</legend>
+          <p className="mt-0.5 mb-2 text-small text-ink-soft">
+            Choose what identifies a case, for example the supplier and the invoice number. If an
+            earlier request with the same values was approved, the approver has to confirm it. The
+            same file is always found.
+          </p>
+          <div className="space-y-1.5">
+            {fields.map((field) => (
+              <CheckInput
+                key={field.key}
+                label={field.label}
+                checked={unique.includes(field.key)}
+                onChange={(chosen) =>
+                  set({
+                    unique_by: fields
+                      .map((item) => item.key)
+                      .filter((key) => (key === field.key ? chosen : unique.includes(key))),
+                  })
+                }
+              />
+            ))}
+          </div>
+          {errorAt('unique_by') && (
+            <p className="mt-1.5 text-small font-medium text-bad">{errorAt('unique_by')}</p>
+          )}
+        </fieldset>
+      )}
       <CheckInput
         label="The person who starts a run may also approve it"
         checked={config.allow_self_approval ?? false}

@@ -104,7 +104,7 @@ test('trying again after a lost answer sends the same request and not a second d
       ...version,
       graph: { nodes: [{ id: 'start', type: 'trigger.document', name: 'Invoice' }], edges: [] },
     },
-    'POST /api/v1/documents': () => ({ id: `d${++uploads}` }),
+    'POST /api/v1/documents': () => ({ id: `d${++uploads}`, used_in: [] }),
     'POST /api/v1/workflows/w1/runs': (body, request) => {
       bodies.push(body)
       keys.push(request.headers.get('idempotency-key'))
@@ -124,4 +124,65 @@ test('trying again after a lost answer sends the same request and not a second d
   expect(uploads).toBe(1)
   expect(bodies[1]).toEqual(bodies[0])
   expect(keys[1]).toBe(keys[0])
+})
+
+test('a file that another run has used starts only after a second click', async () => {
+  let started = 0
+  let uploads = 0
+  vi.spyOn(FormData.prototype, 'append').mockImplementation(() => undefined)
+  const { user } = open('/workflows', {
+    'GET /api/v1/workflows': [{ ...workflow, trigger: 'trigger.document' }],
+    'GET /api/v1/workflows/w1/versions/1': {
+      ...version,
+      graph: { nodes: [{ id: 'start', type: 'trigger.document', name: 'Invoice' }], edges: [] },
+    },
+    'POST /api/v1/documents': () => ({
+      id: `d${++uploads}`,
+      used_in: [
+        { run_id: 'r7', workflow: 'Invoices', status: 'succeeded', created_at: '2026-12-01' },
+      ],
+    }),
+    'POST /api/v1/workflows/w1/runs': () => {
+      started += 1
+      return run()
+    },
+    'GET /api/v1/runs/r1': run(),
+  })
+  await user.click(await screen.findByRole('button', { name: /^Start/ }))
+  const file = new File(['Total 5'], 'invoice.txt', { type: 'text/plain' })
+  await user.upload(await screen.findByLabelText('Document'), file)
+  const send = () => fireEvent.submit(screen.getByLabelText('Document').closest('form') ?? document)
+  send()
+  expect(await screen.findByText('This file was already used in another run')).toBeVisible()
+  expect(screen.getByRole('link', { name: /^Invoices/ })).toHaveAttribute('href', '/runs/r7')
+  expect(screen.getByRole('button', { name: 'Start anyway' })).toBeVisible()
+  expect(started).toBe(0)
+  send()
+  await waitFor(() => expect(started).toBe(1))
+  expect(uploads).toBe(1)
+})
+
+test('repeating a run that has sent something asks first', async () => {
+  let repeated = 0
+  const { user } = open('/runs/r1', {
+    'GET /api/v1/runs/r1': run({
+      nodes: [step({}), step({ node_id: 'tell', type: 'webhook.send', attempt_count: 1 })],
+      same_document: [
+        { run_id: 'r7', workflow: 'Old', status: 'failed', created_at: '2026-12-01' },
+      ],
+    }),
+    'POST /api/v1/runs/r1/rerun': () => {
+      repeated += 1
+      return run({ id: 'r2' })
+    },
+    'GET /api/v1/runs/r2': run({ id: 'r2', status: 'running' }),
+  })
+  expect(await screen.findByText('Another run used exactly the same file')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Run again' }))
+  const dialog = screen.getByRole('dialog', { name: 'Do all of this again?' })
+  expect(dialog).toHaveTextContent('This run has sent values to another system.')
+  expect(repeated).toBe(0)
+  await user.click(within(dialog).getByRole('button', { name: 'Run again' }))
+  expect(await screen.findByRole('button', { name: 'Cancel run' })).toBeVisible()
+  expect(repeated).toBe(1)
 })

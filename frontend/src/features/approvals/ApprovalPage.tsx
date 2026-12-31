@@ -14,6 +14,7 @@ import { useNotify } from '../../ui/notices'
 import { Lines } from './Lines'
 import { placesOf } from './places'
 import type { Place } from './places'
+import { EarlierApprovals, OtherRequests, toConfirm } from './Repeats'
 
 type Approval = Schemas['ApprovalDetail']
 
@@ -41,6 +42,12 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
       ? fields.filter((field) => field.from_ai && field.value !== null).map((field) => field.key)
       : [],
   )
+  // The result of a rule or a branch is not a proposal, but it is only as good as what it looked at.
+  const derived = new Set(
+    open
+      ? fields.filter((field) => field.depends_on_ai && !field.from_ai).map((field) => field.key)
+      : [],
+  )
   const failed = new Set(fields.filter(isFailedCheck).map((field) => field.key))
   // Browsers of phones do not show a PDF inside a page, so the text comes first there.
   const [view, setView] = useState<View>(() =>
@@ -62,6 +69,7 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
           <Link to={`/runs/${approval.run_id}`}>See the run</Link>
         </p>
       </PageHead>
+      <EarlierApprovals approval={approval} />
       <div
         ref={area}
         className={`relative grid items-start gap-x-20 gap-y-10 ${document ? 'xl:grid-cols-[minmax(0,1fr)_minmax(25rem,30rem)]' : 'max-w-3xl'}`}
@@ -98,11 +106,19 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
               labels={Object.fromEntries(fields.map((field) => [field.key, field.label]))}
               proposed={(key) => proposed.has(key)}
               wrong={(key) => failed.has(key)}
+              note={(key) => (derived.has(key) ? 'Follows from marked values' : undefined)}
             />
           </div>
           <div className="mt-5 space-y-5">
-            {open && approval.consequences.length > 0 && (
-              <Consequences items={approval.consequences} />
+            <OtherRequests approval={approval} />
+            {open && (
+              <>
+                <Consequences title="After an approval" items={approval.consequences} />
+                <Consequences
+                  title="After a rejection"
+                  items={approval.consequences_of_rejection}
+                />
+              </>
             )}
             {open && !approval.can_decide && (
               <Notice tone="person">You started this run, so somebody else has to decide.</Notice>
@@ -121,11 +137,12 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
   )
 }
 
-/** Nobody should approve without knowing what happens with the values afterwards. */
-function Consequences({ items }: { items: Approval['consequences'] }) {
+/** Nobody should decide without knowing what the workflow can do afterwards. A "no" can do something too. */
+function Consequences({ title, items }: { title: string; items: Approval['consequences'] }) {
   return (
     <div>
-      <h3>After the approval</h3>
+      <h3>{title}</h3>
+      {items.length === 0 && <p className="mt-1">Nothing is saved and nothing is sent.</p>}
       <ul className="mt-1 space-y-0.5">
         {items.map((item) => (
           <li key={item.step} className="flex gap-2.5">
@@ -182,7 +199,11 @@ function Decide({
   wide: boolean
 }) {
   const [comment, setComment] = useState('')
-  const [missing, setMissing] = useState(false)
+  const [missing, setMissing] = useState<'reason' | 'repeat' | null>(null)
+  const repeats = toConfirm(approval).map((item) => item.approval_id)
+  // Belongs to exactly these requests. If another one appears, it has to be confirmed again.
+  const [checked, setChecked] = useState('')
+  const isChecked = repeats.length > 0 && checked === repeats.join()
   const queries = useQueryClient()
   const notify = useNotify()
   const decide = useMutation({
@@ -191,7 +212,12 @@ function Decide({
         client.POST('/api/v1/approvals/{approval_id}/decision', {
           params: { path: { approval_id: approval.id } },
           // The hash belongs to the values on this page. If they were others, the server refuses.
-          body: { decision, comment, payload_hash: approval.payload_hash },
+          body: {
+            decision,
+            comment,
+            payload_hash: approval.payload_hash,
+            confirmed_repeats: decision === 'approved' && isChecked ? repeats : [],
+          },
         }),
       ),
     onSuccess: (result) => {
@@ -201,6 +227,10 @@ function Decide({
       notify(result.status === 'approved' ? 'Approved' : 'Rejected')
     },
   })
+  const approve = () => {
+    if (repeats.length > 0 && !(isChecked && comment.trim())) setMissing('repeat')
+    else decide.mutate('approved')
+  }
   const stale = decide.error instanceof ApiError && decide.error.status === 409
 
   return (
@@ -213,10 +243,42 @@ function Decide({
           <ErrorNote error={decide.error} retry={stale ? reload : undefined} />
         </div>
       )}
+      {repeats.length > 0 && (
+        <div className={wide ? 'xl:col-span-2' : ''}>
+          <label className="flex items-start gap-2.5 font-medium">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4.5 shrink-0"
+              checked={isChecked}
+              aria-invalid={(missing === 'repeat' && !isChecked) || undefined}
+              aria-describedby={missing === 'repeat' && !isChecked ? 'unchecked' : undefined}
+              onChange={(event) => setChecked(event.target.checked ? repeats.join() : '')}
+            />
+            {repeats.length === 1
+              ? 'I have looked at the earlier run, and this has to happen again'
+              : `I have looked at all ${repeats.length} earlier runs, and this has to happen again`}
+          </label>
+          {missing === 'repeat' && !isChecked && (
+            <p id="unchecked" className="mt-1 text-small font-medium text-bad">
+              Look at the earlier approval first and confirm it here.
+            </p>
+          )}
+        </div>
+      )}
       <Field
         label="Comment"
-        hint="Needed if you reject the request."
-        error={missing ? 'Explain why you reject the request.' : fieldErrors(decide.error).comment}
+        hint={
+          repeats.length > 0
+            ? 'Needed to approve this again, and to reject it.'
+            : 'Needed if you reject the request.'
+        }
+        error={
+          missing === 'reason'
+            ? 'Explain why you reject the request.'
+            : missing === 'repeat' && !comment.trim()
+              ? 'Explain why this is approved again.'
+              : fieldErrors(decide.error).comment
+        }
       >
         {(props) => (
           <textarea
@@ -227,7 +289,7 @@ function Decide({
             value={comment}
             onChange={(event) => {
               setComment(event.target.value)
-              setMissing(false)
+              if (missing === 'reason') setMissing(null)
             }}
           />
         )}
@@ -239,7 +301,7 @@ function Decide({
             className="min-h-12 grow"
             busy={decide.isPending && decide.variables === 'approved'}
             disabled={decide.isPending}
-            onClick={() => decide.mutate('approved')}
+            onClick={approve}
           >
             Approve these values
           </Button>
@@ -247,7 +309,7 @@ function Decide({
             className="min-h-12 px-6"
             busy={decide.isPending && decide.variables === 'rejected'}
             disabled={decide.isPending}
-            onClick={() => (comment.trim() ? decide.mutate('rejected') : setMissing(true))}
+            onClick={() => (comment.trim() ? decide.mutate('rejected') : setMissing('reason'))}
           >
             Reject
           </Button>

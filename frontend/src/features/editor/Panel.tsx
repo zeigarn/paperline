@@ -194,7 +194,7 @@ function Limits({
     <details>
       <summary className="font-semibold">Time limit and attempts</summary>
       <div className="mt-3 space-y-4">
-        {number('timeout_seconds', 'Seconds for one attempt', defaults.timeout_seconds, 600)}
+        {number('timeout_seconds', 'Seconds for one attempt', defaults.timeout_seconds, 1800)}
         {number('max_attempts', 'Attempts', defaults.max_attempts, 10)}
         <p className="text-ink-soft">
           Only problems that can pass, such as a busy model, are tried again. If a worker

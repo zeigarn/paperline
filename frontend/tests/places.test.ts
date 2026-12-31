@@ -13,6 +13,8 @@ it.each([
   ['Invoice date: 12 November 2026', '2026-11-12', '12 November 2026'],
   ['Invoice date: Nov 12, 2026', '2026-11-12', 'Nov 12, 2026'],
   ['Data fattura 12/11/2026', '2026-11-12', '12/11/2026'],
+  ['Data: 12 novembre 2026', '2026-11-12', '12 novembre 2026'],
+  ['Fatura tarihi: 5 Ağustos 2026', '2026-08-05', '5 Ağustos 2026'],
   ['Supplier: Aurora\nCarta S.r.l.', 'Aurora Carta S.r.l.', 'Aurora\nCarta S.r.l.'],
 ])('finds a value that is written in another way: %s', (text, value, words) => {
   expect(find(text, value)).toEqual([words])

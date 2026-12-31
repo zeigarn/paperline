@@ -84,6 +84,7 @@ export function Values({
   labels = {},
   proposed,
   wrong,
+  note,
   dense = false,
 }: {
   values: Record<string, unknown>
@@ -91,6 +92,8 @@ export function Values({
   proposed?: (key: string) => boolean
   /** What a rule has found to be wrong. */
   wrong?: (key: string) => boolean
+  /** Something to know about the value. */
+  note?: (key: string) => string | undefined
   /** Many values that are read at once. */
   dense?: boolean
 }) {
@@ -113,6 +116,9 @@ export function Values({
               </span>
             ) : (
               <Value value={value} turn={proposed?.(key) ? index : undefined} />
+            )}
+            {note?.(key) && (
+              <span className="block font-sans text-small text-ink-soft">{note(key)}</span>
             )}
           </dd>
         </div>

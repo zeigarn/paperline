@@ -97,9 +97,37 @@ export const run = (values: Partial<Schemas['RunDetail']> = {}): Schemas['RunDet
   error_node_id: null,
   input: {},
   document: null,
+  same_document: [],
   rerun_of_id: null,
   graph,
   nodes: [step({})],
+  ...values,
+})
+
+export const shown = (values: Partial<Schemas['ShownValue']>): Schemas['ShownValue'] => ({
+  key: 'value',
+  label: 'Value',
+  value: '',
+  from_ai: false,
+  depends_on_ai: values.from_ai ?? false,
+  ...values,
+})
+
+/** An earlier request that was approved and had an effect. */
+export const similar = (
+  values: Partial<Schemas['SimilarRequest']> = {},
+): Schemas['SimilarRequest'] => ({
+  approval_id: 'a0',
+  run_id: 'r0',
+  workflow: 'Invoices',
+  status: 'approved',
+  created_at: at,
+  decided_by: { id: 'u3', display_name: 'Sam Example' },
+  decided_at: later,
+  same_document: false,
+  same_values: true,
+  effects: ['saved', 'sent'],
+  needs_confirmation: true,
   ...values,
 })
 
@@ -119,11 +147,15 @@ export const approval = (
   instructions: 'Read the message first.',
   comment: '',
   fields: [
-    { key: 'message', label: 'Message', value: 'The door is broken', from_ai: false },
-    { key: 'topic', label: 'Proposed topic', value: 'repairs', from_ai: true },
-    { key: 'reason', label: 'Reason', value: null, from_ai: true },
+    shown({ key: 'message', label: 'Message', value: 'The door is broken' }),
+    shown({ key: 'topic', label: 'Proposed topic', value: 'repairs', from_ai: true }),
+    shown({ key: 'reason', label: 'Reason', value: null, from_ai: true }),
   ],
   consequences: [{ step: 'Tell accounting', kind: 'webhook', target: 'Books, https://a.test' }],
+  consequences_of_rejection: [],
+  similar: [],
+  unique_by: [],
+  compared: null,
   payload_hash: 'f'.repeat(64),
   document: null,
   document_text: null,
@@ -185,16 +217,16 @@ export const worker = (values: Partial<Schemas['WorkerOut']> = {}): Schemas['Wor
   is_alive: true,
   is_busy: false,
   ai_provider: 'ollama',
-  ai_model: 'qwen3:8b',
+  ai_model: 'qwen3:4b',
   ai_available: true,
-  ai_detail: 'The model qwen3:8b is ready.',
+  ai_detail: 'The model qwen3:4b is ready.',
   ...values,
 })
 
 export const system = (values: Partial<Schemas['SystemStatus']> = {}): Schemas['SystemStatus'] => ({
   version: '1.0.0',
   database_version: '18.1',
-  schema_revision: '0006',
+  schema_revision: '0007',
   workers: [worker()],
   queue: { due: 0, oldest_due_seconds: null, delayed: 0, running: 0 },
   storage: { documents: 4, bytes: 8000 },

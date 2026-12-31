@@ -13,6 +13,7 @@ import { useNotify } from '../../ui/notices'
 import { KindIcon } from '../../workflow/KindIcon'
 import { inOrder, isAi, isTrigger, kindOf, portLabel } from '../../workflow/nodeTypes'
 import type { GraphNode } from '../../workflow/nodeTypes'
+import { EarlierRuns } from './EarlierRuns'
 
 type Run = Schemas['RunDetail']
 type NodeRun = Schemas['NodeRunOut']
@@ -78,6 +79,17 @@ function RunView({ run }: { run: Run }) {
           </Notice>
         </div>
       )}
+      {run.same_document.length > 0 && (
+        <div className="mb-8">
+          <Notice tone="plain">
+            <EarlierRuns
+              runs={run.same_document}
+              one="Another run used exactly the same file"
+              many="Other runs used exactly the same file"
+            />
+          </Notice>
+        </div>
+      )}
       <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)]">
         <Slip steps={steps} selected={selected?.node_id} select={select} />
         {selected && definition && (
@@ -91,12 +103,26 @@ function RunView({ run }: { run: Run }) {
   )
 }
 
+/** What a run has done that a second run would do again. A failed request can have arrived too. */
+function effectsOf(run: Run): string {
+  const saved = run.nodes.some((step) => step.type === 'record.save' && step.status === 'succeeded')
+  const tried = run.nodes.filter((step) => step.type === 'webhook.send' && step.attempt_count > 0)
+  const sent = tried.some((step) => step.status === 'succeeded')
+  return [
+    saved && 'saved values',
+    sent ? 'sent values to another system' : tried.length > 0 && 'perhaps sent values',
+  ]
+    .filter(Boolean)
+    .join(' and ')
+}
+
 function Actions({ run }: { run: Run }) {
   const allowed = useCan('run:start')
   const navigate = useNavigate()
   const notify = useNotify()
   const queries = useQueryClient()
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState<'cancel' | 'repeat' | null>(null)
+  const effects = effectsOf(run)
   // One key for this page: a double click starts one run.
   const [key] = useState(() => crypto.randomUUID())
   const params = { path: { run_id: run.id } }
@@ -105,7 +131,7 @@ function Actions({ run }: { run: Run }) {
     mutationFn: () => send(client.POST('/api/v1/runs/{run_id}/cancel', { params })),
     onSuccess: () => notify('Run cancelled'),
     onSettled: () => {
-      setAsking(false)
+      setAsking(null)
       void queries.invalidateQueries({ queryKey: ['run', run.id] })
     },
   })
@@ -116,6 +142,7 @@ function Actions({ run }: { run: Run }) {
           params: { ...params, header: { 'idempotency-key': key } },
         }),
       ),
+    onSettled: () => setAsking(null),
     onSuccess: (next) => {
       notify('Run started')
       void navigate(`/runs/${next.id}`)
@@ -125,24 +152,41 @@ function Actions({ run }: { run: Run }) {
   return (
     <>
       {isActive(run.status) ? (
-        <Button tone="danger" onClick={() => setAsking(true)}>
+        <Button tone="danger" onClick={() => setAsking('cancel')}>
           Cancel run
         </Button>
       ) : (
-        <Button busy={repeat.isPending} onClick={() => repeat.mutate()}>
+        <Button
+          busy={repeat.isPending}
+          onClick={() => (effects ? setAsking('repeat') : repeat.mutate())}
+        >
           <RotateCcw size={16} aria-hidden />
           Run again
         </Button>
       )}
       {(repeat.isError || cancel.isError) && <ErrorNote error={repeat.error ?? cancel.error} />}
-      {asking && (
-        <Dialog title="Cancel this run?" onClose={() => setAsking(false)}>
+      {asking === 'repeat' && (
+        <Dialog title="Do all of this again?" onClose={() => setAsking(null)}>
+          <p>
+            This run has {effects}. The new run starts from the beginning and can do the same a
+            second time. What has already happened is not undone.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button onClick={() => setAsking(null)}>Leave it</Button>
+            <Button tone="primary" busy={repeat.isPending} onClick={() => repeat.mutate()}>
+              Run again
+            </Button>
+          </div>
+        </Dialog>
+      )}
+      {asking === 'cancel' && (
+        <Dialog title="Cancel this run?" onClose={() => setAsking(null)}>
           <p>
             Steps that have not finished will not run. A request that is being sent right now cannot
             be called back.
           </p>
           <div className="mt-5 flex justify-end gap-2">
-            <Button onClick={() => setAsking(false)}>Keep it running</Button>
+            <Button onClick={() => setAsking(null)}>Keep it running</Button>
             <Button tone="danger" busy={cancel.isPending} onClick={() => cancel.mutate()}>
               Cancel run
             </Button>
