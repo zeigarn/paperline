@@ -1,21 +1,7 @@
 #!/usr/bin/env bash
 # Checks with the running containers that no work is lost if every process stops.
-# Needs: the running containers with demo data, curl and jq
-set -euo pipefail
-cd "$(dirname "$0")/.."
-set -a && . ./.env && set +a
+. "$(dirname "$0")/check-support.sh"
 
-url="http://localhost:${PAPERLINE_PORT:-8088}"
-cookies=$(mktemp -d)
-trap 'rm -rf "$cookies"' EXIT
-
-api() { # api <role> <method> <path> [json]
-  curl --silent --show-error --fail-with-body --cookie "$cookies/$1" --cookie-jar "$cookies/$1" \
-    --request "$2" --header "Origin: $url" --header 'Content-Type: application/json' \
-    --header "Idempotency-Key: ${KEY:-none}" ${4:+--data "$4"} "$url/api/v1$3"
-}
-sign_in() { api "$1" POST /auth/login "{\"email\":\"$1@paperline.example\",\"password\":\"$PAPERLINE_DEMO_PASSWORD\"}" >/dev/null; }
-status() { api operator GET "/runs/$1" | jq --raw-output .status; }
 wait_for() { # wait_for <run> <status> [seconds]
   for _ in $(seq "${3:-60}"); do
     [ "$(status "$1")" = "$2" ] && return
@@ -39,12 +25,12 @@ sleep 3
 
 echo "2. Kill everything, also the database. Start again."
 docker compose kill
-docker compose up --detach --wait --scale worker=3 api web worker receiver
+start_all
 wait_for "$run" waiting
 
 echo "3. Kill everything while the run waits for a person."
 docker compose kill
-docker compose up --detach --wait --scale worker=3 api web worker receiver
+start_all
 [ "$(status "$run")" = waiting ]
 
 echo "4. A person decides, and the run ends."
@@ -78,7 +64,7 @@ received() { # how many requests with this content arrived, and how many differe
 for _ in $(seq 30); do [ "$(received)" = "[1,1]" ] && break; sleep 0.5; done
 [ "$(received)" = "[1,1]" ]
 docker compose kill worker
-docker compose up --detach --wait --scale worker=3 api web worker receiver
+start_all
 wait_for "$run" succeeded 120
 echo "Requests and different messages: $(received)"
 [ "$(received)" = "[2,1]" ]

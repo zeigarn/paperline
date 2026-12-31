@@ -64,10 +64,15 @@ for (const { name, role, path, id, end = '' } of PAGES)
           axe: {
             run: (
               where: object,
+              options: object,
             ) => Promise<{ violations: { id: string; nodes: { html: string }[] }[] }>
           }
         }
-        const result = await axe.run({ exclude: [['iframe']] })
+        const result = await axe.run(
+          { exclude: [['iframe']] },
+          // The only rule of WCAG 2.2, switched off in axe by default
+          { rules: { 'target-size': { enabled: true } } },
+        )
         return result.violations.map((item) => `${item.id}: ${item.nodes[0]?.html ?? ''}`)
       })
       expect(violations).toEqual([])

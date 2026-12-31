@@ -16,6 +16,7 @@ x-backend: &backend
   image: paperline-backend
   environment: &backend-environment
     PAPERLINE_DATABASE_URL: postgresql+psycopg://paperline:${POSTGRES_PASSWORD:?Copy .env.example to .env}@db:5432/paperline
+    PAPERLINE_LOG_LEVEL: ${PAPERLINE_LOG_LEVEL:-INFO}
   read_only: true
   tmpfs: [/tmp]
   cap_drop: [ALL]
@@ -30,7 +31,8 @@ services:
       POSTGRES_DB: paperline
     volumes: [database:/var/lib/postgresql]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U paperline -d paperline"]
+      # With the address, because the first start has a phase that answers on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U paperline -d paperline"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -88,6 +90,7 @@ services:
       # Ollama runs on the host, where it can use the graphics card.
       PAPERLINE_OLLAMA_URL: ${PAPERLINE_CONTAINER_OLLAMA_URL:-http://host.docker.internal:11434}
       PAPERLINE_OLLAMA_MODEL: ${PAPERLINE_OLLAMA_MODEL:-qwen3:8b}
+      PAPERLINE_OLLAMA_CONTEXT_TOKENS: ${PAPERLINE_OLLAMA_CONTEXT_TOKENS:-16384}
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       migrate: { condition: service_completed_successfully }
