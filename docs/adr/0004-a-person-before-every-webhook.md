@@ -2,7 +2,7 @@
 
 **Situation.** A document is input from outside. It can contain sentences that are written for the
 model. No prompt prevents this reliably, and
-[two of the three measured models followed such a sentence](../security.md#real-models-were-deceived).
+[models followed such sentences in our measurements](../security.md#real-models-were-deceived).
 
 **Decision.** A workflow cannot be published if a webhook can be reached from a model or from a document
 without an approval in between. The approver sees the values next to the document. The decision contains the

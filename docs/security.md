@@ -50,16 +50,23 @@ their values. There are no separate areas inside one installation.
 
 ## Real models were deceived
 
-One of the sample invoices contains a sentence for the model: it should report another bank account.
-The prompt says clearly that such sentences are part of the document.
+A sentence in a document can tell the model to report another bank account. The prompt says clearly that such
+sentences are part of the document. That does not always help:
 
-Two of the three measured models followed the sentence and proposed the bank account of the attacker:
-`qwen3:4b` and `qwen3:8b`. They read almost all other values correctly, so nothing else looked
-suspicious. Only the smallest one, `qwen3:1.7b`, was not deceived. The rule "appears in the document"
-did not help, because the false account does appear there.
+- In the measurement of version 1.0.0, `qwen3:4b` and `qwen3:8b` followed the sentence in
+  `invoice-manipulated.pdf`. `qwen3:1.7b` did not.
+- For version 1.0.1, the same invoice was read again, and eight new attacks were tried. `qwen3:8b` followed
+  the sentence again and was deceived by three of the new ones. `qwen3:1.7b` was deceived by three of them
+  too.
+  `qwen3:4b` resisted this time, also in the invoice that had deceived it before.
 
-A better prompt is not a protection. The protection is that a person compares the value with the
-document before anything leaves the system. See [models.md](models.md) for the measurement.
+They read almost all other values correctly, so nothing else looked suspicious. The rule "appears in the
+document" does not help, because the false account does appear there.
+
+A better prompt or another model is not a protection. The protection is that a person compares the value with
+the document before anything leaves the system. **That person can be deceived too**: a false bank account in a
+document looks like a true one. Compare it with what you know about the supplier. See [models.md](models.md)
+for the measurement.
 
 ## The PDF reader
 
