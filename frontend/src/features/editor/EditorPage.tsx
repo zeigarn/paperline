@@ -1,6 +1,7 @@
 import { ReactFlowProvider } from '@xyflow/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  AlignVerticalSpaceAround,
   ArrowLeft,
   Check,
   ListTree,
@@ -9,7 +10,6 @@ import {
   Spline,
   TriangleAlert,
   Undo2,
-  WandSparkles,
 } from 'lucide-react'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router'
@@ -17,10 +17,11 @@ import { ApiError, client, messageOf, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { useCan, useDraft, useNodeTypes, useWorkflow } from '../../api/queries'
 import { count } from '../../format'
-import { Button, Dialog, ErrorNote, Field, Loading } from '../../ui/kit'
+import { Button, Choice, Dialog, ErrorNote, Field, Loading } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
 import { addStep, asDraft, tidy } from '../../workflow/edit'
 import type { Draft } from '../../workflow/edit'
+import { KindIcon } from '../../workflow/KindIcon'
 import { inOrder, isTrigger, kindOf, portLabel, portsOf } from '../../workflow/nodeTypes'
 import { Canvas } from './Canvas'
 import { useHistory } from './history'
@@ -193,14 +194,23 @@ function Editor({
   const hasTrigger = graph.nodes.some((item) => isTrigger(item.type))
 
   return (
-    <div data-full-screen className="flex min-h-[calc(100dvh-4rem)] flex-col lg:h-dvh lg:min-h-0">
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-rule-strong/60 px-4 py-3 md:px-5">
-        <Link to={`/workflows/${workflow.id}`} aria-label="Back to the workflow" className="p-1">
-          <ArrowLeft size={20} aria-hidden />
+    <div
+      data-full-screen
+      className="flex min-h-[calc(100dvh-3.75rem)] flex-col pb-20 md:pb-0 lg:h-[calc(100dvh-1.25rem)] lg:min-h-0 lg:overflow-hidden lg:rounded-sheet"
+    >
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 md:px-5">
+        <Link
+          to={`/workflows/${workflow.id}`}
+          aria-label="Back to the workflow"
+          className="icon-button bg-fill"
+        >
+          <ArrowLeft size={18} aria-hidden />
         </Link>
         <div className="min-w-56 flex-1">
-          <h1 className="text-[1.3rem] wrap-anywhere">{workflow.name}</h1>
-          <p role="status" className="text-[0.93rem] text-ink-soft">
+          <h1 className="text-[1.25rem] leading-snug tracking-[-0.014em] wrap-anywhere">
+            {workflow.name}
+          </h1>
+          <p role="status" className="text-small text-ink-soft">
             {save.isPending ? 'Saving' : changed ? 'Not saved yet' : 'Draft is saved'}
           </p>
         </div>
@@ -221,7 +231,7 @@ function Editor({
             disabled={graph.nodes.length < 2}
             onClick={() => change(tidy(graph))}
           >
-            <WandSparkles size={18} aria-hidden />
+            <AlignVerticalSpaceAround size={18} aria-hidden />
           </IconButton>
           <Button busy={save.isPending} disabled={!changed || save.isPending} onClick={saveNow}>
             Save
@@ -243,29 +253,44 @@ function Editor({
           The workflow cannot be checked right now. {messageOf(checkError)}
         </p>
       )}
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[13rem_minmax(0,1fr)_26rem]">
-        <div className="hidden overflow-y-auto border-r border-rule-strong/60 px-3 py-4 xl:block">
+      <div className="grid min-h-0 flex-1 border-t border-rule lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[13.5rem_minmax(0,1fr)_25rem]">
+        <div className="hidden overflow-y-auto px-3 py-4 xl:block">
           <Palette add={add} hasTrigger={hasTrigger} />
         </div>
-        <div className="flex min-h-0 min-w-0 flex-col">
-          <div className="flex items-center gap-2 px-4 py-2.5">
-            <div role="group" aria-label="View" className="flex gap-1.5">
-              <ViewButton active={view === 'picture'} onClick={() => setView('picture')}>
-                <Spline size={16} aria-hidden />
-                Picture
-              </ViewButton>
-              <ViewButton active={view === 'list'} onClick={() => setView('list')}>
-                <ListTree size={16} aria-hidden />
-                List
-              </ViewButton>
-            </div>
+        <div className="relative flex min-h-0 min-w-0 flex-col bg-well">
+          <div className="z-10 flex items-center gap-2 p-3 *:pointer-events-auto lg:pointer-events-none lg:absolute lg:top-0 lg:left-0">
+            <Choice
+              label="View"
+              value={view}
+              options={[
+                {
+                  value: 'picture',
+                  label: (
+                    <>
+                      <Spline size={16} aria-hidden />
+                      Picture
+                    </>
+                  ),
+                },
+                {
+                  value: 'list',
+                  label: (
+                    <>
+                      <ListTree size={16} aria-hidden />
+                      List
+                    </>
+                  ),
+                },
+              ]}
+              onChange={setView}
+            />
             <Button className="xl:hidden" onClick={() => setDialog('add')}>
               <Plus size={16} aria-hidden />
               Add step
             </Button>
           </div>
           <div
-            className={`relative min-h-0 flex-1 border-t border-rule ${view === 'picture' ? 'h-[30rem] lg:h-auto' : 'overflow-y-auto'}`}
+            className={`relative min-h-0 flex-1 ${view === 'picture' ? 'h-[30rem] lg:h-auto' : 'overflow-y-auto lg:pt-15'}`}
           >
             {graph.nodes.length === 0 ? (
               <div className="mx-auto max-w-[44ch] px-6 py-16 text-center">
@@ -289,10 +314,7 @@ function Editor({
             )}
           </div>
         </div>
-        <aside
-          aria-label="Details"
-          className="min-h-0 border-t border-rule-strong/60 bg-sheet lg:overflow-y-auto lg:border-t-0 lg:border-l"
-        >
+        <aside aria-label="Details" className="min-h-0 bg-sheet lg:overflow-y-auto">
           {node ? (
             <StepPanel
               key={node.id}
@@ -355,27 +377,6 @@ function Editor({
   )
 }
 
-function ViewButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className="button aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
-    >
-      {children}
-    </button>
-  )
-}
-
 function ProblemCount({
   errors,
   notes,
@@ -387,13 +388,13 @@ function ProblemCount({
 }) {
   if (errors === 0)
     return (
-      <button type="button" onClick={show} className="button button-quiet text-good">
+      <button type="button" onClick={show} className="button button-quiet">
         <Check size={17} aria-hidden />
         {notes > 0 ? `Can be published, ${count(notes, 'note')}` : 'Can be published'}
       </button>
     )
   return (
-    <button type="button" onClick={show} className="button button-quiet text-bad">
+    <button type="button" onClick={show} className="button button-danger">
       <TriangleAlert size={17} aria-hidden />
       {count(errors, 'problem')}
     </button>
@@ -414,10 +415,9 @@ function StepList({
 }) {
   const names = new Map(graph.nodes.map((node) => [node.id, node.name]))
   return (
-    <ol aria-label="Steps" className="divide-y divide-rule bg-sheet">
+    <ol aria-label="Steps" className="space-y-1.5 px-3 pb-4">
       {inOrder(graph).map((node) => {
         const kind = kindOf(node.type)
-        const Icon = kind.icon
         const problem = problems.get(node.id)
         return (
           <li key={node.id}>
@@ -425,18 +425,18 @@ function StepList({
               type="button"
               aria-pressed={node.id === chosen}
               onClick={() => choose(node.id)}
-              className="flex w-full cursor-pointer gap-3 px-5 py-3 text-left hover:bg-ledger aria-pressed:bg-stamp-pale"
+              className="flex w-full cursor-pointer gap-3.5 rounded-panel bg-sheet px-4 py-3.5 text-left aria-pressed:shadow-[inset_0_0_0_2px_var(--color-stamp)]"
             >
-              <Icon size={19} className="mt-0.5 shrink-0 text-ink-soft" aria-hidden />
+              <KindIcon type={node.type} size={36} />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold wrap-anywhere">{node.name}</span>
-                <span className="block text-[0.93rem] text-ink-soft">{kind.title}</span>
+                <span className="block text-small text-ink-soft">{kind.title}</span>
                 {portsOf(node).map((port) => {
                   const targets = graph.edges
                     .filter((link) => link.source === node.id && link.port === port)
                     .map((link) => names.get(link.target))
                   return targets.length > 0 ? (
-                    <span key={port} className="block text-[0.93rem]">
+                    <span key={port} className="block text-small">
                       {portLabel(node, port)}: {targets.join(', ')}
                     </span>
                   ) : null
@@ -489,7 +489,7 @@ function Problems({
             <li key={index}>
               <button
                 type="button"
-                className="flex w-full cursor-pointer rounded px-2 py-1.5 text-left hover:bg-ledger"
+                className="flex w-full cursor-pointer rounded-control px-2 py-1.5 text-left hover:bg-well"
                 onClick={() => choose(target)}
               >
                 <IssueLine issue={issue} text={issue.message} />

@@ -111,7 +111,7 @@ function StartForm({
               type="file"
               required
               accept=".pdf,.txt,application/pdf,text/plain"
-              className="input py-1.5"
+              className="input"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
           )}
@@ -167,7 +167,7 @@ function InputControl({
       <label className="flex items-center gap-2.5 font-medium">
         <input
           type="checkbox"
-          className="size-4.5 accent-stamp"
+          className="size-4.5"
           checked={value === true}
           onChange={(event) => change(event.target.checked)}
         />

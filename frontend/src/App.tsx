@@ -5,9 +5,16 @@ import { ApiError } from './api/client'
 import { ApprovalList } from './features/approvals/ApprovalList'
 import { ApprovalPage } from './features/approvals/ApprovalPage'
 import { Page, Shell } from './features/auth/Shell'
+import { Overview } from './features/overview/Overview'
 import { RecordList } from './features/records/RecordList'
 import { RunList } from './features/runs/RunList'
 import { RunPage } from './features/runs/RunPage'
+import { Account } from './features/settings/Account'
+import { Activity } from './features/settings/Activity'
+import { Destinations } from './features/settings/Destinations'
+import { People } from './features/settings/People'
+import { SettingsLayout } from './features/settings/SettingsLayout'
+import { System } from './features/settings/System'
 import { WorkflowList } from './features/workflows/WorkflowList'
 import { WorkflowPage } from './features/workflows/WorkflowPage'
 import { PageHead } from './ui/kit'
@@ -49,7 +56,7 @@ export function App({ queries }: { queries: QueryClient }) {
           <Route element={<Shell />}>
             <Route path="workflows/:id/edit" element={<EditorPage />} />
             <Route element={<Page />}>
-              <Route index element={<RunList />} />
+              <Route index element={<Overview />} />
               <Route path="approvals" element={<ApprovalList />} />
               <Route path="approvals/:id" element={<ApprovalPage />} />
               <Route path="runs" element={<RunList />} />
@@ -57,6 +64,13 @@ export function App({ queries }: { queries: QueryClient }) {
               <Route path="workflows" element={<WorkflowList />} />
               <Route path="workflows/:id" element={<WorkflowPage />} />
               <Route path="records" element={<RecordList />} />
+              <Route path="settings" element={<SettingsLayout />}>
+                <Route index element={<Account />} />
+                <Route path="people" element={<People />} />
+                <Route path="destinations" element={<Destinations />} />
+                <Route path="system" element={<System />} />
+                <Route path="activity" element={<Activity />} />
+              </Route>
               <Route path="*" element={<NotFound />} />
             </Route>
           </Route>

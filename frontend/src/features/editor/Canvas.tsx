@@ -16,13 +16,19 @@ import { canConnect, connect, disconnect, linkId, removeSteps } from '../../work
 import type { Draft } from '../../workflow/edit'
 import { isTrigger, kindOf, portLabel, portsOf } from '../../workflow/nodeTypes'
 import type { GraphNode } from '../../workflow/nodeTypes'
+import { KindIcon } from '../../workflow/KindIcon'
 import { STEP_TYPE } from './Palette'
 
 type StepNode = Node<{ step: GraphNode; problem: 'error' | 'warning' | undefined }, 'step'>
 
 const NODE_TYPES = { step: Step }
-const FIT = { maxZoom: 1, padding: '28px' } as const
-const ARROW = { type: MarkerType.ArrowClosed, width: 18, height: 18, color: '#7c8c82' }
+const FIT = { maxZoom: 1, padding: { x: '28px', bottom: '28px', top: '72px' } } as const
+const ARROW = {
+  type: MarkerType.ArrowClosed,
+  width: 18,
+  height: 18,
+  color: 'var(--color-rule-strong)',
+}
 
 interface Props {
   graph: Draft
@@ -154,29 +160,27 @@ export function Canvas({ graph, selected, problems, select, change, add }: Props
           'Press Enter to select the connection, Delete to remove it.',
       }}
     >
-      <Background gap={22} size={1.4} color="var(--color-rule)" />
+      <Background gap={22} size={1.5} color="var(--color-fill-deep)" />
       <Controls showInteractive={false} />
     </ReactFlow>
   )
 }
 
 function Step({ data: { step, problem }, selected }: NodeProps<StepNode>) {
-  const kind = kindOf(step.type)
-  const Icon = kind.icon
   const ports = portsOf(step)
   const edge = selected
-    ? 'border-stamp shadow-[0_0_0_2px_var(--color-stamp)]'
+    ? 'shadow-[0_0_0_2.5px_var(--color-stamp),var(--shadow-float)]'
     : problem === 'error'
-      ? 'border-bad'
-      : 'border-rule-strong'
+      ? 'shadow-[0_0_0_2px_var(--color-bad)]'
+      : 'shadow-[0_0_0_1px_var(--color-rule),0_2px_8px_-2px_rgb(10_20_15/0.12)]'
   return (
-    <div className={`w-max max-w-none min-w-55 rounded border bg-sheet ${edge}`}>
+    <div className={`w-max max-w-none min-w-62 rounded-[0.9rem] bg-sheet ${edge}`}>
       {!isTrigger(step.type) && <Handle type="target" position={Position.Top} />}
-      <div className="flex w-55 items-start gap-2.5 px-3 py-2.5">
-        <Icon size={18} className="mt-0.5 shrink-0 text-ink-soft" aria-hidden />
+      <div className="flex w-62 items-center gap-3 p-3">
+        <KindIcon type={step.type} size={34} />
         <div className="min-w-0 flex-1">
           <p className="leading-snug font-semibold wrap-anywhere">{step.name}</p>
-          <p className="text-[0.87rem] text-ink-soft">{kind.title}</p>
+          <p className="text-tiny text-ink-soft">{kindOf(step.type).title}</p>
         </div>
         {problem && (
           <TriangleAlert
@@ -193,7 +197,7 @@ function Step({ data: { step, problem }, selected }: NodeProps<StepNode>) {
           {ports.map((port) => (
             <li
               key={port}
-              className="relative min-w-24 flex-1 px-2 pt-1 pb-2 text-center text-[0.87rem] leading-tight"
+              className="relative min-w-24 flex-1 px-2.5 pt-1.5 pb-2.5 text-center text-tiny leading-tight"
             >
               {portLabel(step, port)}
               <Handle id={port} type="source" position={Position.Bottom} />

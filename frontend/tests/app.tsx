@@ -21,6 +21,15 @@ export const person = { id: 'u1', display_name: 'Olive Example' }
 const PERMISSIONS: Record<string, string[]> = {
   operator: ['workflow:read', 'workflow:edit', 'run:read', 'run:start', 'record:read'],
   approver: ['workflow:read', 'run:read', 'approval:decide'],
+  administrator: [
+    'workflow:edit',
+    'workflow:publish',
+    'record:read',
+    'destination:manage',
+    'user:manage',
+    'audit:read',
+    'system:read',
+  ],
 }
 
 export function signedIn(role: keyof typeof PERMISSIONS): Schemas['Me'] {

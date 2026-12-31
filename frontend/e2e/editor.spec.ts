@@ -17,7 +17,7 @@ test('a workflow is built in the editor, published and started', async ({ browse
   await expect(page.locator('.react-flow__edge')).toHaveCount(2)
 
   // The rejected requests need a line of their own: drag it from the output to a new step.
-  await page.locator('.react-flow__pane').click({ position: { x: 20, y: 20 } })
+  await page.locator('.react-flow__pane').click({ position: { x: 20, y: 160 } })
   await palette.getByRole('button', { name: 'Save record', exact: true }).click()
   const last = page.locator('.react-flow__node').last()
   await page.getByLabel('Name of the step').fill('Keep the rejected ones')

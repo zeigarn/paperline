@@ -123,7 +123,7 @@ export function CheckInput({
     <label className="flex items-start gap-2.5">
       <input
         type="checkbox"
-        className="mt-0.5 size-4.5 shrink-0 accent-stamp"
+        className="mt-0.5 size-4.5 shrink-0"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />
@@ -275,17 +275,17 @@ export function ListInput<Item>({
         {items.map((item, index) => {
           const name = `${one} ${index + 1}`
           return (
-            <li key={index} className="rounded border border-rule bg-ledger/40">
+            <li key={index} className="rounded-control bg-well">
               <div className="flex items-start gap-1 px-1.5 py-1">
                 <button
                   type="button"
                   aria-expanded={index === open}
                   onClick={() => setOpen(index === open ? -1 : index)}
-                  className="flex min-w-0 flex-1 cursor-pointer items-start gap-1.5 rounded px-1 py-1 text-left font-medium hover:text-stamp"
+                  className="flex min-w-0 flex-1 cursor-pointer items-start gap-1.5 rounded-control px-1 py-1.5 text-left font-medium hover:text-stamp"
                 >
                   <ChevronRight
                     size={16}
-                    className={`mt-0.5 shrink-0 ${index === open ? 'rotate-90' : ''}`}
+                    className={`mt-0.5 shrink-0 transition-[rotate] ${index === open ? 'rotate-90' : ''}`}
                     aria-hidden
                   />
                   <span className="min-w-0 wrap-anywhere">{summary(item) || name}</span>
@@ -320,7 +320,7 @@ export function ListInput<Item>({
                 </span>
               </div>
               {index === open && (
-                <div className="space-y-3 border-t border-rule px-3 pt-2.5 pb-3">
+                <div className="space-y-3 px-3 pt-1 pb-4">
                   {children(item, (next) => onChange(items.with(index, next)), index)}
                 </div>
               )}
@@ -354,13 +354,7 @@ export function IconButton({
   onClick: () => void
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className="cursor-pointer rounded p-1.5 text-ink-soft hover:bg-ledger-deep hover:text-ink disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
-      {...rest}
-    >
+    <button type="button" aria-label={label} title={label} className="icon-button" {...rest}>
       {children}
     </button>
   )

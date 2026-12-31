@@ -17,7 +17,8 @@ import {
   Time,
 } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
-import { inOrder, kindOf, portLabel, portsOf } from '../../workflow/nodeTypes'
+import { KindIcon } from '../../workflow/KindIcon'
+import { inOrder, portLabel, portsOf } from '../../workflow/nodeTypes'
 import { StartDialog } from '../runs/StartDialog'
 import { RunTable } from '../runs/RunList'
 import { publication } from './WorkflowList'
@@ -70,7 +71,7 @@ function WorkflowView({ workflow }: { workflow: Workflow }) {
           {workflow.archived && '. This workflow is archived and cannot be started.'}
         </p>
       </PageHead>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-x-14 gap-y-10 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <section aria-labelledby="runs-title" className="min-w-0">
           <h2 id="runs-title" className="mb-2">
             Runs
@@ -80,17 +81,17 @@ function WorkflowView({ workflow }: { workflow: Workflow }) {
           ) : runs.isError ? (
             <ErrorNote error={runs.error} />
           ) : (
-            <div className="sheet">
+            <>
               {items.length === 0 ? (
                 <Empty title="This workflow has not run yet" />
               ) : (
                 <RunTable runs={items} showWorkflow={false} />
               )}
-            </div>
+            </>
           )}
           <MoreButton query={runs} />
         </section>
-        <div className="space-y-6">
+        <div className="space-y-10">
           <Versions workflowId={workflow.id} chosen={number} choose={setChosen} />
           {number !== null && <Steps workflowId={workflow.id} number={number} />}
         </div>
@@ -116,7 +117,7 @@ function Versions({
       <h2 id="versions-title" className="mb-2">
         Published versions
       </h2>
-      <div className="sheet">
+      <div>
         {versions.isPending ? (
           <Loading what="versions" />
         ) : versions.isError ? (
@@ -124,20 +125,20 @@ function Versions({
         ) : versions.data.length === 0 ? (
           <Empty title="Nothing is published">An administrator publishes the draft.</Empty>
         ) : (
-          <ol className="max-h-80 divide-y divide-rule overflow-y-auto">
+          <ol className="-mx-3 max-h-80 space-y-0.5 overflow-y-auto">
             {versions.data.map((version) => (
               <li key={version.id}>
                 <button
                   type="button"
                   aria-pressed={version.version_number === chosen}
                   onClick={() => choose(version.version_number)}
-                  className="w-full cursor-pointer px-4 py-2.5 text-left hover:bg-ledger aria-pressed:bg-stamp-pale"
+                  className="w-full cursor-pointer rounded-xl px-3 py-2.5 text-left hover:bg-well aria-pressed:bg-stamp-pale"
                 >
                   <span className="font-medium">Version {version.version_number}</span>
-                  <span className="block text-[0.93rem] text-ink-soft">
+                  <span className="block text-small text-ink-soft">
                     {version.published_by.display_name}, <Time value={version.created_at} />
                   </span>
-                  {version.note && <span className="block text-[0.93rem]">{version.note}</span>}
+                  {version.note && <span className="block text-small">{version.note}</span>}
                 </button>
               </li>
             ))}
@@ -156,19 +157,17 @@ function Steps({ workflowId, number }: { workflowId: string; number: number }) {
   const names = new Map((graph.nodes ?? []).map((node) => [node.id, node.name]))
   return (
     <section aria-labelledby="steps-title">
-      <h2 id="steps-title" className="mb-2">
+      <h2 id="steps-title" className="mb-3">
         Steps of version {number}
       </h2>
-      <ol className="sheet divide-y divide-rule">
+      <ol className="space-y-4">
         {inOrder(graph).map((node) => {
-          const kind = kindOf(node.type)
-          const Icon = kind.icon
           return (
-            <li key={node.id} className="flex gap-3 px-4 py-2.5">
-              <Icon size={18} className="mt-0.5 shrink-0 text-ink-soft" aria-hidden />
+            <li key={node.id} className="flex gap-3">
+              <KindIcon type={node.type} />
               <div>
                 <p className="font-medium">{node.name}</p>
-                <ul className="text-[0.93rem] text-ink-soft">
+                <ul className="text-small text-ink-soft">
                   {portsOf(node).flatMap((port) =>
                     (graph.edges ?? [])
                       .filter((edge) => edge.source === node.id && edge.port === port)
@@ -262,7 +261,7 @@ function DetailsDialog({ workflow, onClose }: { workflow: Workflow; onClose: () 
             Save changes
           </Button>
         </div>
-        <p className="text-[0.93rem] text-ink-soft">
+        <p className="text-small text-ink-soft">
           An archived workflow cannot be started. Its runs and versions stay.
         </p>
       </form>

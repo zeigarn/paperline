@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { humanise } from '../format'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -33,7 +33,7 @@ function List({ items }: { items: unknown[] }) {
   const columns = [...new Set(items.flatMap((item) => Object.keys(item)))]
   return (
     <div className="overflow-x-auto">
-      <table className="table text-[0.93rem]">
+      <table className="table text-small">
         <thead>
           <tr>
             {columns.map((column) => (
@@ -59,9 +59,16 @@ function List({ items }: { items: unknown[] }) {
   )
 }
 
-/** The highlighter: a model proposed this and nobody has confirmed it. */
-export function Marked({ children }: { children: ReactNode }) {
-  return <mark className="marker">{children}</mark>
+/** The highlighter: a model proposed this and nobody has confirmed it. `turn` draws one by one. */
+export function Marked({ children, turn }: { children: ReactNode; turn?: number }) {
+  return (
+    <mark
+      className={`marker ${turn === undefined ? '' : 'marker-drawn'}`}
+      style={turn === undefined ? undefined : ({ '--turn': turn } as CSSProperties)}
+    >
+      {children}
+    </mark>
+  )
 }
 
 /** Names and values. `proposed` marks values that only a model has seen so far. */
@@ -78,14 +85,14 @@ export function Values({
   if (entries.length === 0) return <p className="text-ink-soft">This step has no result.</p>
   return (
     <dl className="grid grid-cols-1 sm:grid-cols-[minmax(8rem,13rem)_1fr]">
-      {entries.map(([key, value]) => (
+      {entries.map(([key, value], index) => (
         <div key={key} className="group contents">
-          <dt className="pt-2.5 pr-4 text-ink-soft sm:border-b sm:border-rule sm:pb-2.5 sm:group-last:border-0">
+          <dt className="pt-3 pr-4 text-ink-soft sm:border-b sm:border-rule sm:pb-3 sm:group-last:border-0">
             {labels[key] ?? humanise(key)}
           </dt>
-          <dd className="min-w-0 border-b border-rule pb-2.5 group-last:border-0 sm:pt-2.5">
+          <dd className="min-w-0 border-b border-rule pb-3 font-medium group-last:border-0 sm:pt-3">
             {proposed?.(key) && value !== null && !isObject(value) && !Array.isArray(value) ? (
-              <Marked>
+              <Marked turn={index}>
                 <Value value={value} />
               </Marked>
             ) : (

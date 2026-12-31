@@ -8,8 +8,9 @@ import { isActive, useCan, useRun, useRunEvents } from '../../api/queries'
 import { count, durationBetween, formatBytes, formatClock, humanise } from '../../format'
 import { Status, StatusIcon, lookOf } from '../../ui/Status'
 import { Marked, Values } from '../../ui/Value'
-import { Button, Dialog, ErrorNote, Loading, PageHead, Time } from '../../ui/kit'
+import { Button, Dialog, ErrorNote, Loading, Notice, PageHead, Time } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
+import { KindIcon } from '../../workflow/KindIcon'
 import { inOrder, isAi, isTrigger, kindOf, portLabel } from '../../workflow/nodeTypes'
 import type { GraphNode } from '../../workflow/nodeTypes'
 
@@ -57,12 +58,14 @@ function RunView({ run }: { run: Run }) {
         </p>
       </PageHead>
       {run.status === 'failed' && run.error_message && (
-        <p role="status" className="mb-5 max-w-[80ch] border-l-4 border-bad bg-bad-pale px-4 py-3">
-          <strong>{byId.get(run.error_node_id ?? '')?.name ?? 'A step'} failed.</strong>{' '}
-          {run.error_message}
-        </p>
+        <div role="status" className="mb-8">
+          <Notice tone="bad">
+            <strong>{byId.get(run.error_node_id ?? '')?.name ?? 'A step'} failed.</strong>{' '}
+            {run.error_message}
+          </Notice>
+        </div>
       )}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(17rem,23rem)_minmax(0,1fr)]">
+      <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)]">
         <Slip
           steps={steps}
           selected={selected?.node_id}
@@ -137,7 +140,7 @@ function Actions({ run }: { run: Run }) {
   )
 }
 
-/** Like the slip that travels with a paper file: each station with its mark and its time. */
+/** Like the slip that travels with a paper file: one line through all stations. */
 function Slip({
   steps,
   selected,
@@ -147,53 +150,49 @@ function Slip({
   selected: string | undefined
   select: (id: string) => void
 }) {
+  const isQuiet = (step: NodeRun | undefined) =>
+    step === undefined || ['skipped', 'pending', 'cancelled'].includes(step.status)
   return (
-    <nav aria-label="Steps" className="sheet">
+    <nav aria-label="Steps" className="-mx-3">
       <ol>
-        {steps.map((step, index) => {
-          const quiet = step.status === 'skipped' || step.status === 'pending'
-          const kind = kindOf(step.type)
-          return (
-            <li key={step.node_id} className="relative">
-              {index > 0 && (
-                <span
-                  aria-hidden
-                  className={`absolute -top-3 left-[1.6rem] h-6 border-l-2 ${quiet ? 'border-dashed border-rule' : 'border-rule-strong'}`}
-                />
-              )}
-              <button
-                type="button"
-                aria-current={step.node_id === selected ? 'step' : undefined}
-                onClick={() => select(step.node_id)}
-                className={`grid w-full cursor-pointer grid-cols-[1.75rem_1fr_auto] items-center gap-x-2.5 px-3 py-2.5 text-left hover:bg-ledger aria-[current=step]:bg-stamp-pale ${quiet ? 'text-ink-soft' : ''}`}
-              >
-                <span className="relative grid size-7 place-items-center rounded-full border border-rule bg-sheet">
-                  <StatusIcon status={step.status} size={15} />
+        {steps.map((step, index) => (
+          <li key={step.node_id} className="relative">
+            {index < steps.length - 1 && (
+              <span
+                aria-hidden
+                className={`absolute top-10 -bottom-3 left-[1.4375rem] z-10 border-l-2 ${isQuiet(steps[index + 1]) || isQuiet(step) ? 'border-dotted border-rule-strong/60' : 'border-stamp'}`}
+              />
+            )}
+            <button
+              type="button"
+              aria-current={step.node_id === selected ? 'step' : undefined}
+              onClick={() => select(step.node_id)}
+              className={`grid w-full cursor-pointer grid-cols-[1.5rem_1fr_auto] gap-x-3 rounded-xl px-3 py-3 text-left hover:bg-well aria-[current=step]:bg-stamp-pale ${isQuiet(step) ? 'text-ink-soft' : ''}`}
+            >
+              <span className="grid h-5.5 place-items-center">
+                <StatusIcon status={step.status} size={20} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-medium wrap-anywhere">{step.name}</span>
+                <span className="block text-small text-ink-soft">
+                  {kindOf(step.type).actor}, {lookOf(step.status).label.toLowerCase()}
+                  {step.attempt_count > 1 && `, ${step.attempt_count} attempts`}
                 </span>
-                <span className="min-w-0">
-                  <span className="block font-medium wrap-anywhere">{step.name}</span>
-                  <span className="block text-[0.93rem] text-ink-soft">
-                    {kind.actor}, {lookOf(step.status).label.toLowerCase()}
-                    {step.attempt_count > 1 && `, ${step.attempt_count} attempts`}
-                  </span>
-                </span>
-                <span className="text-[0.93rem] whitespace-nowrap text-ink-soft">
-                  {step.started_at &&
-                    !isTrigger(step.type) &&
-                    durationBetween(step.started_at, step.finished_at)}
-                </span>
-              </button>
-            </li>
-          )
-        })}
+              </span>
+              <span className="text-small whitespace-nowrap text-ink-soft tabular-nums">
+                {step.started_at &&
+                  !isTrigger(step.type) &&
+                  durationBetween(step.started_at, step.finished_at)}
+              </span>
+            </button>
+          </li>
+        ))}
       </ol>
     </nav>
   )
 }
 
 function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; definition: GraphNode }) {
-  const kind = kindOf(step.type)
-  const Icon = kind.icon
   const canDecide = useCan('approval:decide')
   const confirmed = run.nodes.some(
     (node) => node.type === 'approval' && node.taken_port === 'approved',
@@ -203,27 +202,31 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
   if (typeof text === 'string') delete output.text
 
   return (
-    <section aria-label={step.name} className="sheet min-w-0">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule px-5 py-3.5">
-        <h2 className="flex items-center gap-2">
-          <Icon size={19} aria-hidden />
-          {step.name}
-        </h2>
-        <Status status={step.status} />
-        {step.taken_port && step.taken_port !== 'out' && (
-          <span className="text-ink-soft">
-            Continued with “{portLabel(definition, step.taken_port)}”
-          </span>
-        )}
-      </div>
-      <div className="space-y-6 px-5 py-4">
-        {step.status === 'waiting' && (
-          <p className="border-l-4 border-person bg-person-pale px-4 py-3">
-            This step waits for a person. It keeps waiting over restarts and needs no worker.{' '}
-            {canDecide && step.approval_id && (
-              <Link to={`/approvals/${step.approval_id}`}>Open the request</Link>
+    <section aria-label={step.name} className="min-w-0 lg:border-l lg:border-rule lg:pl-10">
+      <div className="mb-5 flex gap-3.5">
+        <KindIcon type={step.type} size={44} />
+        <div>
+          <h2>{step.name}</h2>
+          <p className="flex flex-wrap items-center gap-x-4">
+            <Status status={step.status} />
+            {step.taken_port && step.taken_port !== 'out' && (
+              <span className="text-ink-soft">
+                Continued with “{portLabel(definition, step.taken_port)}”
+              </span>
             )}
           </p>
+        </div>
+      </div>
+      <div className="space-y-8">
+        {step.status === 'waiting' && (
+          <Notice tone="person">
+            <p>
+              This step waits for a person. It keeps waiting over restarts and needs no worker.{' '}
+              {canDecide && step.approval_id && (
+                <Link to={`/approvals/${step.approval_id}`}>Open the request</Link>
+              )}
+            </p>
+          </Notice>
         )}
         {step.status === 'queued' && step.attempt_count > 0 && step.available_at && (
           <p>
@@ -232,7 +235,7 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
           </p>
         )}
         {step.error_message && step.status !== 'cancelled' && (
-          <p className="border-l-4 border-bad bg-bad-pale px-4 py-3">{step.error_message}</p>
+          <Notice tone="bad">{step.error_message}</Notice>
         )}
         {step.output && (
           <div>
@@ -255,11 +258,11 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
 export function DocumentText({ text }: { text: string }) {
   return (
     <details className="mt-3">
-      <summary className="cursor-pointer font-medium text-stamp">Show the text</summary>
+      <summary className="font-medium text-stamp">Show the text</summary>
       <pre
         tabIndex={0}
         aria-label="Text of the document"
-        className="mt-2 max-h-96 overflow-auto rounded border border-rule bg-ledger/50 p-3 font-sans whitespace-pre-wrap"
+        className="panel mt-3 max-h-96 overflow-auto p-5 font-sans whitespace-pre-wrap"
       >
         {text}
       </pre>
@@ -272,16 +275,16 @@ function Attempts({ step }: { step: NodeRun }) {
   return (
     <div>
       <h3 className="mb-1">{count(step.attempts.length, 'attempt')}</h3>
-      <ul className="divide-y divide-rule border-y border-rule">
+      <ul className="divide-y divide-rule border-t border-rule">
         {step.attempts.map((attempt) => (
-          <li key={attempt.attempt_number} className="py-2.5">
+          <li key={attempt.attempt_number} className="py-3">
             <p className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
               <Status status={attempt.outcome} />
               <span>
                 {formatClock(attempt.started_at)}, took{' '}
                 {durationBetween(attempt.started_at, attempt.finished_at)}
               </span>
-              <span className="text-[0.93rem] wrap-anywhere text-ink-soft">
+              <span className="text-small wrap-anywhere text-ink-soft">
                 Worker {attempt.worker_id}
               </span>
             </p>
@@ -307,12 +310,12 @@ const CALL_RESULT: Record<string, string> = {
 function AiCall({ call }: { call: Schemas['AiCallOut'] }) {
   const tokens = call.input_tokens !== null && call.output_tokens !== null
   return (
-    <details className="mt-2 rounded border border-rule px-3 py-2">
-      <summary className="cursor-pointer">
+    <details className="panel mt-2.5 px-4 py-2.5">
+      <summary>
         {call.provider === 'mock' ? 'Stored answer of the mock, no model used' : call.model}:{' '}
         {CALL_RESULT[call.status] ?? call.status}
       </summary>
-      <div className="mt-2 space-y-2 text-[0.93rem]">
+      <div className="mt-2 space-y-2 text-small">
         <p className="text-ink-soft">
           Prompt {call.prompt_version}, {call.duration_ms} ms
           {tokens && `, ${call.input_tokens} tokens read, ${call.output_tokens} tokens written`}
@@ -322,7 +325,7 @@ function AiCall({ call }: { call: Schemas['AiCallOut'] }) {
           <pre
             tabIndex={0}
             aria-label="Answer of the model"
-            className="max-h-64 overflow-auto bg-ledger/60 p-2.5 font-mono text-[0.87rem] whitespace-pre-wrap wrap-anywhere"
+            className="max-h-64 overflow-auto font-mono text-tiny whitespace-pre-wrap wrap-anywhere"
           >
             {call.raw_response}
           </pre>
@@ -350,8 +353,11 @@ const EVENT_LABELS: Record<string, string> = {
 function Log({ run, names }: { run: Run; names: Map<string, string> }) {
   const [open, setOpen] = useState(false)
   return (
-    <details className="sheet mt-6" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer px-5 py-3.5 font-semibold">Execution log</summary>
+    <details
+      className="mt-12 border-t border-rule pt-5"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="text-[1.25rem] font-semibold tracking-[-0.014em]">Execution log</summary>
       {open && <LogTable run={run} names={names} />}
     </details>
   )
@@ -362,8 +368,8 @@ function LogTable({ run, names }: { run: Run; names: Map<string, string> }) {
   if (events.isPending) return <Loading what="the log" />
   if (events.isError) return <ErrorNote error={events.error} />
   return (
-    <div className="overflow-x-auto border-t border-rule">
-      <table className="table text-[0.93rem]">
+    <div className="-mx-3 mt-3 overflow-x-auto">
+      <table className="table text-small">
         <thead>
           <tr>
             <th scope="col">Time</th>

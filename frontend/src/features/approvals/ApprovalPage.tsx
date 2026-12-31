@@ -8,7 +8,7 @@ import { useApproval } from '../../api/queries'
 import { humanise } from '../../format'
 import { Status } from '../../ui/Status'
 import { Marked, Values } from '../../ui/Value'
-import { Button, ErrorNote, Field, Loading, PageHead, Time } from '../../ui/kit'
+import { Button, Choice, ErrorNote, Field, Loading, Notice, PageHead, Time } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
 
 type Approval = Schemas['ApprovalDetail']
@@ -41,38 +41,36 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
         </p>
       </PageHead>
       <div
-        className={`grid items-start gap-6 ${approval.document ? 'xl:grid-cols-[minmax(0,1fr)_minmax(24rem,34rem)]' : 'max-w-3xl'}`}
+        className={`grid items-start gap-x-10 gap-y-8 ${approval.document ? 'xl:grid-cols-[minmax(0,1fr)_minmax(24rem,31rem)]' : 'max-w-3xl'}`}
       >
         {approval.document && (
           <SourceDocument document={approval.document} text={approval.document_text} />
         )}
-        <section aria-label="Values" className="sheet order-first xl:order-none">
-          <div className="border-b border-rule px-5 py-4">
-            <h2>Values to decide about</h2>
-            {approval.instructions && <p className="mt-1">{approval.instructions}</p>}
-            {proposed.size > 0 && (
-              <p className="mt-1 text-ink-soft">
-                <Marked>Marked values</Marked> are proposals of a model.
-              </p>
-            )}
-          </div>
-          <div className="px-5 py-2">
+        <section aria-labelledby="values" className="min-w-0 order-first xl:order-none">
+          <h2 id="values">Values to decide about</h2>
+          {approval.instructions && <p className="mt-1">{approval.instructions}</p>}
+          {proposed.size > 0 && (
+            <p className="mt-1 text-ink-soft">
+              <Marked>Marked values</Marked> are proposals of a model.
+            </p>
+          )}
+          <div className="mt-3 border-t border-rule">
             <Values
               values={Object.fromEntries(approval.fields.map((field) => [field.key, field.value]))}
               labels={Object.fromEntries(approval.fields.map((field) => [field.key, field.label]))}
               proposed={(key) => proposed.has(key)}
             />
           </div>
-          {open && approval.consequences.length > 0 && (
-            <Consequences items={approval.consequences} />
-          )}
-          {open && approval.can_decide && <Decide approval={approval} reload={reload} />}
-          {open && !approval.can_decide && (
-            <p className="border-t border-rule bg-person-pale px-5 py-4">
-              You started this run, so somebody else has to decide.
-            </p>
-          )}
-          {!open && <Outcome approval={approval} />}
+          <div className="mt-6 space-y-5">
+            {open && approval.consequences.length > 0 && (
+              <Consequences items={approval.consequences} />
+            )}
+            {open && approval.can_decide && <Decide approval={approval} reload={reload} />}
+            {open && !approval.can_decide && (
+              <Notice tone="person">You started this run, so somebody else has to decide.</Notice>
+            )}
+            {!open && <Outcome approval={approval} />}
+          </div>
         </section>
       </div>
     </>
@@ -82,15 +80,15 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
 /** Nobody should approve without knowing what happens with the values afterwards. */
 function Consequences({ items }: { items: Approval['consequences'] }) {
   return (
-    <div className="border-t border-rule px-5 py-4">
+    <div>
       <h3>After the approval</h3>
-      <ul className="mt-1 space-y-1">
+      <ul className="mt-2 space-y-2">
         {items.map((item) => (
           <li key={item.step} className="flex gap-2.5">
             {item.kind === 'webhook' ? (
-              <Send size={17} className="mt-0.5 shrink-0 text-ink-soft" aria-hidden />
+              <Send size={17} className="mt-0.5 shrink-0 text-stamp" aria-hidden />
             ) : (
-              <Save size={17} className="mt-0.5 shrink-0 text-ink-soft" aria-hidden />
+              <Save size={17} className="mt-0.5 shrink-0 text-stamp" aria-hidden />
             )}
             <span className="min-w-0 wrap-anywhere">
               {item.kind === 'webhook'
@@ -106,8 +104,8 @@ function Consequences({ items }: { items: Approval['consequences'] }) {
 
 function Outcome({ approval }: { approval: Approval }) {
   return (
-    <div className="border-t border-rule px-5 py-4">
-      <p className="flex flex-wrap items-center gap-x-4">
+    <div className="panel px-5 py-4">
+      <p className="flex flex-wrap items-center gap-x-2">
         <Status status={approval.status} />
         {approval.decided_by && approval.decided_at && (
           <span>
@@ -148,7 +146,7 @@ function Decide({ approval, reload }: { approval: Approval; reload: () => void }
 
   return (
     <form
-      className="space-y-4 border-t border-rule bg-person-pale/60 px-5 py-4"
+      className="space-y-4 rounded-panel bg-person-pale/60 p-5"
       onSubmit={(event) => event.preventDefault()}
     >
       {decide.isError && <ErrorNote error={decide.error} retry={stale ? reload : undefined} />}
@@ -174,6 +172,7 @@ function Decide({ approval, reload }: { approval: Approval; reload: () => void }
       <div className="flex flex-wrap gap-2">
         <Button
           tone="primary"
+          className="grow"
           busy={decide.isPending && decide.variables === 'approved'}
           disabled={decide.isPending}
           onClick={() => decide.mutate('approved')}
@@ -189,7 +188,7 @@ function Decide({ approval, reload }: { approval: Approval; reload: () => void }
           Reject
         </Button>
       </div>
-      <p className="text-[0.93rem] text-ink-soft">
+      <p className="text-small text-ink-soft">
         Your decision covers exactly these values.{' '}
         <span title={approval.payload_hash}>
           Fingerprint <span className="font-mono">{approval.payload_hash.slice(0, 12)}</span>
@@ -213,22 +212,21 @@ function SourceDocument({
   )
   const url = `/api/v1/documents/${document.id}/content`
   return (
-    <section aria-label="Document" className="sheet min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule px-5 py-3">
+    <section aria-label="Document" className="min-w-0">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="min-w-0 wrap-anywhere">{document.filename}</h2>
-        <div className="flex gap-1.5">
-          {isPdf &&
-            (['original', 'text'] as const).map((item) => (
-              <button
-                key={item}
-                type="button"
-                aria-pressed={view === item}
-                className="button aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
-                onClick={() => setView(item)}
-              >
-                {item === 'original' ? 'Original' : 'Text'}
-              </button>
-            ))}
+        <div className="flex gap-2">
+          {isPdf && (
+            <Choice
+              label="Show"
+              value={view}
+              options={[
+                { value: 'original', label: 'Original' },
+                { value: 'text', label: 'Text' },
+              ]}
+              onChange={setView}
+            />
+          )}
           <a className="button" href={url} download>
             Download
           </a>
@@ -237,14 +235,14 @@ function SourceDocument({
       {view === 'original' ? (
         <iframe
           title={`Original document ${document.filename}`}
-          src={`${url}?inline=true`}
-          className="block h-[34rem] w-full xl:h-[calc(100dvh-13rem)]"
+          src={`${url}?inline=true#view=FitH&navpanes=0`}
+          className="block h-[34rem] w-full rounded-panel bg-well xl:h-[calc(100dvh-14rem)]"
         />
       ) : (
         <pre
           tabIndex={0}
           aria-label="Text of the document"
-          className="max-h-[calc(100dvh-13rem)] overflow-auto p-5 font-sans whitespace-pre-wrap"
+          className="panel max-h-[calc(100dvh-14rem)] overflow-auto p-6 font-sans whitespace-pre-wrap"
         >
           {text ?? 'The text is not available.'}
         </pre>

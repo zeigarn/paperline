@@ -4,7 +4,7 @@ import { client, send } from '../../api/client'
 import { useRecords } from '../../api/queries'
 import { humanise } from '../../format'
 import { Value } from '../../ui/Value'
-import { Empty, ErrorNote, Loading, MoreButton, PageHead, Time } from '../../ui/kit'
+import { Choice, Empty, ErrorNote, Loading, MoreButton, PageHead, Time } from '../../ui/kit'
 
 export function RecordList() {
   const [search, setSearch] = useSearchParams()
@@ -23,25 +23,18 @@ export function RecordList() {
       ) : collections.isError ? (
         <ErrorNote error={collections.error} retry={() => void collections.refetch()} />
       ) : chosen === undefined ? (
-        <div className="sheet">
-          <Empty title="There are no records yet">
-            Add the step “Save record” to a workflow to collect its results here.
-          </Empty>
-        </div>
+        <Empty title="There are no records yet">
+          Add the step “Save record” to a workflow to collect its results here.
+        </Empty>
       ) : (
         <>
-          <div role="group" aria-label="Collection" className="mb-3 flex flex-wrap gap-1.5">
-            {names.map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={name === chosen}
-                className="button aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
-                onClick={() => setSearch({ collection: name })}
-              >
-                {humanise(name)}
-              </button>
-            ))}
+          <div className="mb-5">
+            <Choice
+              label="Collection"
+              value={chosen}
+              options={names.map((name) => ({ value: name, label: humanise(name) }))}
+              onChange={(name) => setSearch({ collection: name })}
+            />
           </div>
           <RecordTable collection={chosen} />
         </>
@@ -76,7 +69,7 @@ function RecordTable({ collection }: { collection: string }) {
   const columns = [...new Set(items.flatMap((item) => Object.keys(item.data)))].sort()
   return (
     <>
-      <div className="sheet overflow-x-auto" tabIndex={0} role="region" aria-label="Records">
+      <div className="-mx-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Records">
         <table className="table table-rows">
           <thead>
             <tr>

@@ -13,6 +13,16 @@ export const formatFull = (value: string) => full.format(new Date(value))
 export const formatClock = (value: string) => clock.format(new Date(value))
 export const formatDay = (value: string) => day.format(new Date(value))
 
+const longDay = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+export const formatLongDay = (value: string) => longDay.format(new Date(value))
+const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short' })
+export const formatWeekday = (value: string) => weekday.format(new Date(value))
+
 export function formatDuration(milliseconds: number): string {
   const seconds = Math.max(0, milliseconds) / 1000
   if (seconds < 1) return `${Math.round(seconds * 1000)} ms`

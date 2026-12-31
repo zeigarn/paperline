@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { client, send } from './client'
 import type { Schemas } from './client'
 
@@ -151,6 +151,62 @@ export function useVersion(id: string, number: number | null) {
           params: { path: { workflow_id: id, number: number ?? 0 } },
         }),
       ),
+  })
+}
+
+export interface Period {
+  days: number
+  workflow_id: string | undefined
+}
+
+/** A day begins at midnight where the reader is. */
+const inPeriod = (period: Period) => ({
+  params: {
+    query: { ...period, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+  },
+})
+
+export function useOverview(period: Period) {
+  return useQuery({
+    queryKey: ['overview', period],
+    queryFn: () => send(client.GET('/api/v1/metrics/overview', inPeriod(period))),
+    placeholderData: keepPreviousData,
+    refetchInterval: QUIET_POLL_MS,
+  })
+}
+
+export function useStepNumbers(period: Period) {
+  return useQuery({
+    queryKey: ['step-numbers', period],
+    queryFn: () => send(client.GET('/api/v1/metrics/steps', inPeriod(period))),
+    placeholderData: keepPreviousData,
+    refetchInterval: QUIET_POLL_MS,
+  })
+}
+
+export function useSystemStatus() {
+  return useQuery({
+    queryKey: ['system'],
+    queryFn: () => send(client.GET('/api/v1/system/status')),
+    refetchInterval: 5000,
+  })
+}
+
+export function useUsers() {
+  return useQuery({ queryKey: ['users'], queryFn: () => send(client.GET('/api/v1/users')) })
+}
+
+export function useAuditEvents(action: string) {
+  return useInfiniteQuery({
+    queryKey: ['audit', action],
+    initialPageParam: undefined as number | undefined,
+    queryFn: ({ pageParam }) =>
+      send(
+        client.GET('/api/v1/audit-events', {
+          params: { query: { action: action || undefined, cursor: pageParam } },
+        }),
+      ),
+    getNextPageParam: (page) => (page.next_cursor ? Number(page.next_cursor) : undefined),
   })
 }
 
