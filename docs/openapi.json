@@ -921,7 +921,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DocumentOut"
+                  "$ref": "#/components/schemas/UploadedDocument"
                 }
               }
             }
@@ -2310,6 +2310,38 @@
             "type": "array",
             "title": "Consequences"
           },
+          "consequences_of_rejection": {
+            "items": {
+              "$ref": "#/components/schemas/Consequence"
+            },
+            "type": "array",
+            "title": "Consequences Of Rejection"
+          },
+          "similar": {
+            "items": {
+              "$ref": "#/components/schemas/SimilarRequest"
+            },
+            "type": "array",
+            "title": "Similar"
+          },
+          "unique_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unique By"
+          },
+          "compared": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compared"
+          },
           "instructions": {
             "type": "string",
             "title": "Instructions"
@@ -2364,6 +2396,10 @@
           "decided_at",
           "can_decide",
           "consequences",
+          "consequences_of_rejection",
+          "similar",
+          "unique_by",
+          "compared",
           "instructions",
           "comment",
           "fields",
@@ -2708,6 +2744,15 @@
             "maxLength": 1000,
             "title": "Comment",
             "default": ""
+          },
+          "confirmed_repeats": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Confirmed Repeats"
           }
         },
         "additionalProperties": false,
@@ -3256,7 +3301,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 600.0,
+                "maximum": 1800.0,
                 "minimum": 1.0
               },
               {
@@ -3997,6 +4042,13 @@
               }
             ]
           },
+          "same_document": {
+            "items": {
+              "$ref": "#/components/schemas/RunWithDocument"
+            },
+            "type": "array",
+            "title": "Same Document"
+          },
           "rerun_of_id": {
             "anyOf": [
               {
@@ -4034,6 +4086,7 @@
           "error_node_id",
           "input",
           "document",
+          "same_document",
           "rerun_of_id",
           "graph",
           "nodes"
@@ -4137,6 +4190,36 @@
         ],
         "title": "RunStatus"
       },
+      "RunWithDocument": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "workflow": {
+            "type": "string",
+            "title": "Workflow"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "workflow",
+          "status",
+          "created_at"
+        ],
+        "title": "RunWithDocument",
+        "description": "Another run that used a file with the same bytes."
+      },
       "ShownValue": {
         "properties": {
           "key": {
@@ -4153,6 +4236,10 @@
           "from_ai": {
             "type": "boolean",
             "title": "From Ai"
+          },
+          "depends_on_ai": {
+            "type": "boolean",
+            "title": "Depends On Ai"
           }
         },
         "type": "object",
@@ -4160,9 +4247,104 @@
           "key",
           "label",
           "value",
-          "from_ai"
+          "from_ai",
+          "depends_on_ai"
         ],
         "title": "ShownValue"
+      },
+      "SimilarRequest": {
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Approval Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "workflow": {
+            "type": "string",
+            "title": "Workflow"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "same_document": {
+            "type": "boolean",
+            "title": "Same Document"
+          },
+          "same_values": {
+            "type": "boolean",
+            "title": "Same Values"
+          },
+          "effects": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "saved",
+                "sent",
+                "may_be_sent"
+              ]
+            },
+            "type": "array",
+            "title": "Effects"
+          },
+          "needs_confirmation": {
+            "type": "boolean",
+            "title": "Needs Confirmation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approval_id",
+          "run_id",
+          "workflow",
+          "status",
+          "created_at",
+          "decided_by",
+          "decided_at",
+          "same_document",
+          "same_values",
+          "effects",
+          "needs_confirmation"
+        ],
+        "title": "SimilarRequest",
+        "description": "A request in another run with the same document, or with the same identifying values."
       },
       "StepNumbers": {
         "properties": {
@@ -4320,6 +4502,54 @@
           "graph"
         ],
         "title": "Template"
+      },
+      "UploadedDocument": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "media_type": {
+            "type": "string",
+            "title": "Media Type"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "used_in": {
+            "items": {
+              "$ref": "#/components/schemas/RunWithDocument"
+            },
+            "type": "array",
+            "title": "Used In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "filename",
+          "media_type",
+          "size_bytes",
+          "sha256",
+          "created_at",
+          "used_in"
+        ],
+        "title": "UploadedDocument"
       },
       "UserCreate": {
         "properties": {

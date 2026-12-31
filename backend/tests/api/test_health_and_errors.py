@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
@@ -79,3 +81,15 @@ def test_security_headers_are_present(client: TestClient) -> None:
     assert headers["x-content-type-options"] == "nosniff"
     assert headers["cache-control"] == "no-store"
     assert "default-src 'none'" in headers["content-security-policy"]
+
+
+def test_the_page_of_the_api_loads_nothing_from_another_server(client: TestClient) -> None:
+    page = client.get("/api/docs")
+    assert page.status_code == 200
+    assert "http" not in page.headers["content-security-policy"]
+    assert "script-src" not in page.headers["content-security-policy"]  # so 'self' counts
+    files = re.findall(r'(?:src|href)="([^"]+)"', page.text)
+    assert len(files) == 4
+    for file in files:
+        assert file == "data:," or client.get(file).status_code == 200, file
+    assert "http" not in client.get("/api/docs/files/start.js").text

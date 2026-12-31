@@ -1,7 +1,11 @@
 """Creates the FastAPI application."""
 
+from pathlib import Path
+
 from fastapi import APIRouter, FastAPI
+from fastapi.responses import FileResponse
 from fastapi.routing import APIRoute
+from fastapi.staticfiles import StaticFiles
 
 from paperline import __version__
 from paperline.api.errors import Problem, install_error_handlers
@@ -23,6 +27,9 @@ from paperline.logs import configure_logging
 from paperline.persistence.database import SessionFactory, make_engine, make_session_factory
 from paperline.settings import Settings, get_settings
 
+# The Swagger interface as files of our own, so that nobody loads a script from another server.
+SWAGGER = Path(__file__).parent / "swagger"
+
 
 def _operation_id(route: APIRoute) -> str:
     return route.name
@@ -33,7 +40,7 @@ def create_app(settings: Settings, session_factory: SessionFactory) -> FastAPI:
         title="Paperline API",
         version=__version__,
         description="Durable document workflows: AI proposes, rules check, a person decides.",
-        docs_url="/api/docs",
+        docs_url=None,
         redoc_url=None,
         openapi_url="/api/openapi.json",
         generate_unique_id_function=_operation_id,
@@ -55,6 +62,8 @@ def create_app(settings: Settings, session_factory: SessionFactory) -> FastAPI:
     ):  # fmt: skip
         api.include_router(module.router)
     app.include_router(api)
+    app.mount("/api/docs/files", StaticFiles(directory=SWAGGER))
+    app.add_route("/api/docs", lambda _: FileResponse(SWAGGER / "index.html"))
     return app
 
 

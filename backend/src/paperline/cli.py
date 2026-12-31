@@ -6,6 +6,9 @@ import argparse
 def serve(arguments: argparse.Namespace) -> None:
     import uvicorn
 
+    from paperline.security.process import hide_environment
+
+    hide_environment()
     uvicorn.run(
         "paperline.api.app:create_default_app",
         factory=True,
@@ -35,8 +38,10 @@ def work(_: argparse.Namespace) -> None:
     from paperline.logs import configure_logging
     from paperline.nodes.registry import build_handlers
     from paperline.persistence.database import make_engine, make_session_factory
+    from paperline.security.process import hide_environment
     from paperline.settings import get_settings
 
+    hide_environment()
     settings = get_settings()
     configure_logging(settings.log_level)
     engine = make_engine(settings.database_url.get_secret_value(), pool_size=3)
@@ -103,6 +108,37 @@ def seed_demo(arguments: argparse.Namespace) -> None:
     print(seed(make_session_factory(engine), settings, Path(arguments.samples)))
 
 
+def check_storage(arguments: argparse.Namespace) -> None:
+    """Shows files that belong to no document. Deletes them only if it is told to."""
+    from paperline import maintenance
+    from paperline.persistence.database import make_engine, make_session_factory
+    from paperline.settings import get_settings
+
+    settings = get_settings()
+    engine = make_engine(settings.database_url.get_secret_value())
+    with make_session_factory(engine)() as session:
+        try:
+            report = maintenance.check_storage(
+                session, settings.storage_dir, arguments.older_than_hours
+            )
+        except ValueError as error:
+            raise SystemExit(str(error)) from error
+        for path in report.orphans:
+            print(f"no document: {path.name}, {path.stat().st_size} bytes")
+        for document in report.lost:
+            print(f"no file: document {document}")
+        print(
+            f"{len(report.orphans)} old files without a document, {report.recent} newer ones,"
+            f" {report.unknown} other files, {len(report.lost)} documents without a file."
+        )
+        if arguments.delete:
+            print(f"Deleted {maintenance.delete_orphans(session, report)} files.")
+        elif report.orphans:
+            print("Nothing was deleted. Make a backup, then repeat this with --delete.")
+    if report.lost:
+        raise SystemExit(1)
+
+
 def openapi(_: argparse.Namespace) -> None:
     """The API description, from which the types of the frontend are generated."""
     import json
@@ -151,6 +187,15 @@ def main() -> None:
     command = commands.add_parser("seed-demo", help="add demo users, workflows and runs")
     command.add_argument("--samples", default="../samples", help="folder with sample documents")
     command.set_defaults(run=seed_demo)
+
+    command = commands.add_parser(
+        "check-storage", help="find stored files without a document, and the other way round"
+    )
+    command.add_argument("--older-than-hours", type=float, default=24)
+    command.add_argument(
+        "--delete", action="store_true", help="delete the files without a document"
+    )
+    command.set_defaults(run=check_storage)
 
     command = commands.add_parser("openapi", help="print the OpenAPI description")
     command.set_defaults(run=openapi)
