@@ -19,7 +19,8 @@ export function Destinations() {
         <div className="max-w-[62ch]">
           <h2>Webhook destinations</h2>
           <p className="mt-1 text-ink-soft">
-            Workflows can only send to these addresses, and only values that a person approved.
+            Workflows can only send to these addresses. Whatever a model proposed needs an approval
+            first.
           </p>
         </div>
         <Button tone="primary" onClick={() => setAdding(true)}>

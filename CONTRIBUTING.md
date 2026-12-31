@@ -56,6 +56,14 @@ npm ci
 npm run dev
 ```
 
+An overview with a month of runs is more useful to look at. This tool executes about 90 real runs with
+the demo workflows and moves the finished ones to earlier days:
+
+```bash
+cd backend
+uv run python tools/demo_history.py --url http://localhost:5174
+```
+
 ## Checks
 
 CI runs all of them.

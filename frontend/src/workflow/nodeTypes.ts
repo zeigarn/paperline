@@ -85,7 +85,7 @@ export const NODE_KINDS: Record<string, NodeKind> = {
     title: 'Send webhook',
     icon: Send,
     actor: 'Action',
-    description: 'Sends approved values to another system.',
+    description: 'Sends values to another system, those of a model only after an approval.',
   },
 }
 
