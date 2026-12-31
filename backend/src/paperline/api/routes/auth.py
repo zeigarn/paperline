@@ -1,0 +1,109 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, StringConstraints
+from sqlalchemy import func, select
+
+from paperline.api.deps import SESSION_COOKIE, AppSettings, CurrentUser, Db, Factory
+from paperline.api.errors import ApiError
+from paperline.api.schemas import Body, Email
+from paperline.persistence.audit import audit
+from paperline.persistence.models import User
+from paperline.security.passwords import LONGEST, SHORTEST, hash_password, verify_password
+from paperline.security.permissions import permissions_of
+from paperline.security.sessions import close_all_sessions, close_session, open_session
+from paperline.security.throttle import count_attempt, forget_failures
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+NewPassword = Annotated[str, StringConstraints(min_length=SHORTEST, max_length=LONGEST)]
+
+
+class Login(Body):
+    email: Email
+    password: Annotated[str, StringConstraints(max_length=LONGEST)]
+
+
+class PasswordChange(Body):
+    current_password: Annotated[str, StringConstraints(max_length=LONGEST)]
+    new_password: NewPassword
+
+
+class Me(BaseModel):
+    id: UUID
+    email: str
+    display_name: str
+    roles: list[str]
+    permissions: list[str]
+
+
+def _me(user: User) -> Me:
+    return Me(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        roles=sorted(user.role_names),
+        permissions=sorted(permissions_of(user.role_names)),
+    )
+
+
+@router.post("/login")
+def login(
+    body: Login, request: Request, response: Response, factory: Factory, settings: AppSettings
+) -> Me:
+    """Sets the session cookie. Repeated failures have to wait longer and longer."""
+    # Own transaction: the count must stay even if this request ends with an error.
+    address = request.client.host if request.client else "unknown"
+    with factory.begin() as db:
+        wait = max(count_attempt(db, "account", body.email), count_attempt(db, "address", address))
+    if wait:
+        raise ApiError(
+            429,
+            "TOO_MANY_ATTEMPTS",
+            f"Too many attempts. Try again in {wait} seconds.",
+            headers={"Retry-After": str(wait)},
+        )
+
+    with factory.begin() as db:
+        user = db.scalar(select(User).where(func.lower(User.email) == body.email))
+        correct = verify_password(body.password, user.password_hash if user else None)
+        if user is None or not correct or not user.is_active:
+            raise ApiError(401, "WRONG_CREDENTIALS", "The email or the password is wrong.")
+        forget_failures(db, body.email)
+        token = open_session(db, user.id, settings.session_hours)
+        audit(db, user.id, "user.signed_in", "user", user.id)
+        result = _me(user)
+
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=settings.session_hours * 3600,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="strict",
+        path="/api",
+    )
+    return result
+
+
+@router.post("/logout", status_code=204)
+def logout(request: Request, response: Response, user: CurrentUser, db: Db) -> None:
+    close_session(db, request.cookies[SESSION_COOKIE])
+    audit(db, user.id, "user.signed_out", "user", user.id)
+    response.delete_cookie(SESSION_COOKIE, path="/api")
+
+
+@router.get("/me")
+def me(user: CurrentUser) -> Me:
+    return _me(user)
+
+
+@router.post("/password", status_code=204)
+def change_password(body: PasswordChange, request: Request, user: CurrentUser, db: Db) -> None:
+    """Ends all other sessions of the user."""
+    if not verify_password(body.current_password, user.password_hash):
+        raise ApiError(403, "WRONG_PASSWORD", "The current password is wrong.")
+    user.password_hash = hash_password(body.new_password)
+    close_all_sessions(db, user.id, except_token=request.cookies[SESSION_COOKIE])
+    audit(db, user.id, "user.password_changed", "user", user.id)

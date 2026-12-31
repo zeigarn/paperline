@@ -6,7 +6,7 @@ from fastapi.routing import APIRoute
 from paperline import __version__
 from paperline.api.errors import Problem, install_error_handlers
 from paperline.api.middleware import RequestMiddleware
-from paperline.api.routes import health
+from paperline.api.routes import admin, approvals, auth, health, runs, users, workflows
 from paperline.logs import configure_logging
 from paperline.persistence.database import SessionFactory, make_engine, make_session_factory
 from paperline.settings import Settings, get_settings
@@ -33,7 +33,8 @@ def create_app(settings: Settings, session_factory: SessionFactory) -> FastAPI:
     install_error_handlers(app)
 
     api = APIRouter(prefix="/api/v1")
-    api.include_router(health.router)
+    for module in (health, auth, users, workflows, runs, approvals, admin):
+        api.include_router(module.router)
     app.include_router(api)
     return app
 

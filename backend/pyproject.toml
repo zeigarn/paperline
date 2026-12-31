@@ -45,6 +45,7 @@ packages = ["src/paperline"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+filterwarnings = ["error"]
 markers = ["integration: needs a PostgreSQL server (PAPERLINE_TEST_DATABASE_URL)"]
 
 [tool.coverage.run]
@@ -67,7 +68,7 @@ ignore = ["S101"]
 "tests/crash_worker.py" = ["S", "T20"]
 
 [tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", "fastapi.File"]
+extend-immutable-calls = ["paperline.api.deps.allow"]
 
 [tool.mypy]
 strict = true
