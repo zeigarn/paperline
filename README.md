@@ -3,6 +3,7 @@
 **Document workflows in which a model proposes, rules check and a person decides.**
 
 [![CI](https://github.com/zeigarn/paperline/actions/workflows/ci.yml/badge.svg)](https://github.com/zeigarn/paperline/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/zeigarn/paperline?color=1b5a44)](https://github.com/zeigarn/paperline/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2b3fd1)](LICENSE)
 
 <picture>
@@ -14,6 +15,9 @@ An invoice arrives. A model on your own hardware finds the supplier, the amounts
 Fixed rules check the sums and whether each value really appears in the document. Then the workflow
 waits, for minutes or for weeks, until a person has compared the values with the original. Only what
 this person approved is stored and sent to accounting.
+
+**[Watch the demo](docs/demo/README.md)** (80 seconds, without sound). It is recorded from the running
+application, with invented invoices and stored answers in place of the model.
 
 You build such workflows in a visual editor. The engine behind it keeps every step in PostgreSQL, so
 nothing is lost if a worker, or every container at once, is killed in the middle.
