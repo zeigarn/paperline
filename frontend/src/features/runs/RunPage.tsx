@@ -1,0 +1,401 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { RotateCcw } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { client, send } from '../../api/client'
+import type { Schemas } from '../../api/client'
+import { isActive, useCan, useRun, useRunEvents } from '../../api/queries'
+import { count, durationBetween, formatBytes, formatClock, humanise } from '../../format'
+import { Status, StatusIcon, lookOf } from '../../ui/Status'
+import { Marked, Values } from '../../ui/Value'
+import { Button, Dialog, ErrorNote, Loading, PageHead, Time } from '../../ui/kit'
+import { useNotify } from '../../ui/notices'
+import { inOrder, isAi, isTrigger, kindOf, portLabel } from '../../workflow/nodeTypes'
+import type { GraphNode } from '../../workflow/nodeTypes'
+
+type Run = Schemas['RunDetail']
+type NodeRun = Schemas['NodeRunOut']
+
+export function RunPage() {
+  const id = useParams().id ?? ''
+  const run = useRun(id)
+  if (run.isPending) return <Loading what="the run" />
+  if (run.isError) return <ErrorNote error={run.error} retry={() => void run.refetch()} />
+  return <RunView run={run.data} />
+}
+
+/** The step that a person most likely wants to see first. */
+function mostRelevant(steps: NodeRun[]): string | undefined {
+  const find = (status: string) => steps.find((step) => step.status === status)
+  const last = steps.filter((step) => step.status === 'succeeded').at(-1)
+  return (find('failed') ?? find('waiting') ?? find('running') ?? last ?? steps[0])?.node_id
+}
+
+function RunView({ run }: { run: Run }) {
+  const [search, setSearch] = useSearchParams()
+  const byId = new Map(run.nodes.map((node) => [node.node_id, node]))
+  const order = inOrder(run.graph)
+  const steps = order.flatMap((node) => byId.get(node.id) ?? [])
+  const selected = byId.get(search.get('step') ?? '') ?? byId.get(mostRelevant(steps) ?? '')
+  const definition = order.find((node) => node.id === selected?.node_id)
+
+  return (
+    <>
+      <PageHead title={run.workflow.name} actions={<Actions run={run} />}>
+        <p className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <Status status={run.status} />
+          <span>
+            Started by {run.started_by.display_name}, <Time value={run.created_at} />
+          </span>
+          <Link to={`/workflows/${run.workflow.id}`}>Version {run.version_number}</Link>
+          {run.rerun_of_id && <Link to={`/runs/${run.rerun_of_id}`}>Repeats an earlier run</Link>}
+          {run.document && (
+            <a href={`/api/v1/documents/${run.document.id}/content`} download>
+              {run.document.filename} ({formatBytes(run.document.size_bytes)})
+            </a>
+          )}
+        </p>
+      </PageHead>
+      {run.status === 'failed' && run.error_message && (
+        <p role="status" className="mb-5 max-w-[80ch] border-l-4 border-bad bg-bad-pale px-4 py-3">
+          <strong>{byId.get(run.error_node_id ?? '')?.name ?? 'A step'} failed.</strong>{' '}
+          {run.error_message}
+        </p>
+      )}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(17rem,23rem)_minmax(0,1fr)]">
+        <Slip
+          steps={steps}
+          selected={selected?.node_id}
+          select={(step) => setSearch({ step }, { replace: true, preventScrollReset: true })}
+        />
+        {selected && definition && <StepDetail run={run} step={selected} definition={definition} />}
+      </div>
+      <Log run={run} names={new Map(run.nodes.map((node) => [node.node_id, node.name]))} />
+    </>
+  )
+}
+
+function Actions({ run }: { run: Run }) {
+  const allowed = useCan('run:start')
+  const navigate = useNavigate()
+  const notify = useNotify()
+  const queries = useQueryClient()
+  const [asking, setAsking] = useState(false)
+  // One key for this page: a double click starts one run.
+  const [key] = useState(() => crypto.randomUUID())
+  const params = { path: { run_id: run.id } }
+
+  const cancel = useMutation({
+    mutationFn: () => send(client.POST('/api/v1/runs/{run_id}/cancel', { params })),
+    onSuccess: () => notify('Run cancelled'),
+    onSettled: () => {
+      setAsking(false)
+      void queries.invalidateQueries({ queryKey: ['run', run.id] })
+    },
+  })
+  const repeat = useMutation({
+    mutationFn: () =>
+      send(
+        client.POST('/api/v1/runs/{run_id}/rerun', {
+          params: { ...params, header: { 'idempotency-key': key } },
+        }),
+      ),
+    onSuccess: (next) => {
+      notify('Run started')
+      void navigate(`/runs/${next.id}`)
+    },
+  })
+  if (!allowed) return null
+  return (
+    <>
+      {isActive(run.status) ? (
+        <Button tone="danger" onClick={() => setAsking(true)}>
+          Cancel run
+        </Button>
+      ) : (
+        <Button busy={repeat.isPending} onClick={() => repeat.mutate()}>
+          <RotateCcw size={16} aria-hidden />
+          Run again
+        </Button>
+      )}
+      {(repeat.isError || cancel.isError) && <ErrorNote error={repeat.error ?? cancel.error} />}
+      {asking && (
+        <Dialog title="Cancel this run?" onClose={() => setAsking(false)}>
+          <p>
+            Steps that have not finished will not run. A request that is being sent right now cannot
+            be called back.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button onClick={() => setAsking(false)}>Keep it running</Button>
+            <Button tone="danger" busy={cancel.isPending} onClick={() => cancel.mutate()}>
+              Cancel run
+            </Button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+/** Like the slip that travels with a paper file: each station with its mark and its time. */
+function Slip({
+  steps,
+  selected,
+  select,
+}: {
+  steps: NodeRun[]
+  selected: string | undefined
+  select: (id: string) => void
+}) {
+  return (
+    <nav aria-label="Steps" className="sheet">
+      <ol>
+        {steps.map((step, index) => {
+          const quiet = step.status === 'skipped' || step.status === 'pending'
+          const kind = kindOf(step.type)
+          return (
+            <li key={step.node_id} className="relative">
+              {index > 0 && (
+                <span
+                  aria-hidden
+                  className={`absolute -top-3 left-[1.6rem] h-6 border-l-2 ${quiet ? 'border-dashed border-rule' : 'border-rule-strong'}`}
+                />
+              )}
+              <button
+                type="button"
+                aria-current={step.node_id === selected ? 'step' : undefined}
+                onClick={() => select(step.node_id)}
+                className={`grid w-full cursor-pointer grid-cols-[1.75rem_1fr_auto] items-center gap-x-2.5 px-3 py-2.5 text-left hover:bg-ledger aria-[current=step]:bg-stamp-pale ${quiet ? 'text-ink-soft' : ''}`}
+              >
+                <span className="relative grid size-7 place-items-center rounded-full border border-rule bg-sheet">
+                  <StatusIcon status={step.status} size={15} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-medium wrap-anywhere">{step.name}</span>
+                  <span className="block text-[0.93rem] text-ink-soft">
+                    {kind.actor}, {lookOf(step.status).label.toLowerCase()}
+                    {step.attempt_count > 1 && `, ${step.attempt_count} attempts`}
+                  </span>
+                </span>
+                <span className="text-[0.93rem] whitespace-nowrap text-ink-soft">
+                  {step.started_at &&
+                    !isTrigger(step.type) &&
+                    durationBetween(step.started_at, step.finished_at)}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
+  )
+}
+
+function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; definition: GraphNode }) {
+  const kind = kindOf(step.type)
+  const Icon = kind.icon
+  const canDecide = useCan('approval:decide')
+  const confirmed = run.nodes.some(
+    (node) => node.type === 'approval' && node.taken_port === 'approved',
+  )
+  const text = step.type === 'document.read' ? step.output?.text : undefined
+  const output = { ...step.output }
+  if (typeof text === 'string') delete output.text
+
+  return (
+    <section aria-label={step.name} className="sheet min-w-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule px-5 py-3.5">
+        <h2 className="flex items-center gap-2">
+          <Icon size={19} aria-hidden />
+          {step.name}
+        </h2>
+        <Status status={step.status} />
+        {step.taken_port && step.taken_port !== 'out' && (
+          <span className="text-ink-soft">
+            Continued with “{portLabel(definition, step.taken_port)}”
+          </span>
+        )}
+      </div>
+      <div className="space-y-6 px-5 py-4">
+        {step.status === 'waiting' && (
+          <p className="border-l-4 border-person bg-person-pale px-4 py-3">
+            This step waits for a person. It keeps waiting over restarts and needs no worker.{' '}
+            {canDecide && step.approval_id && (
+              <Link to={`/approvals/${step.approval_id}`}>Open the request</Link>
+            )}
+          </p>
+        )}
+        {step.status === 'queued' && step.attempt_count > 0 && step.available_at && (
+          <p>
+            Attempt {step.attempt_count + 1} of {step.max_attempts} starts at{' '}
+            {formatClock(step.available_at)}.
+          </p>
+        )}
+        {step.error_message && step.status !== 'cancelled' && (
+          <p className="border-l-4 border-bad bg-bad-pale px-4 py-3">{step.error_message}</p>
+        )}
+        {step.output && (
+          <div>
+            <h3 className="mb-1">Result</h3>
+            {isAi(step.type) && !confirmed && Object.keys(output).length > 0 && (
+              <p className="mb-2 text-ink-soft">
+                <Marked>Marked values</Marked> come from a model. No person has confirmed them.
+              </p>
+            )}
+            <Values values={output} proposed={() => isAi(step.type) && !confirmed} />
+            {typeof text === 'string' && <DocumentText text={text} />}
+          </div>
+        )}
+        <Attempts step={step} />
+      </div>
+    </section>
+  )
+}
+
+export function DocumentText({ text }: { text: string }) {
+  return (
+    <details className="mt-3">
+      <summary className="cursor-pointer font-medium text-stamp">Show the text</summary>
+      <pre
+        tabIndex={0}
+        aria-label="Text of the document"
+        className="mt-2 max-h-96 overflow-auto rounded border border-rule bg-ledger/50 p-3 font-sans whitespace-pre-wrap"
+      >
+        {text}
+      </pre>
+    </details>
+  )
+}
+
+function Attempts({ step }: { step: NodeRun }) {
+  if (step.attempts.length === 0) return null
+  return (
+    <div>
+      <h3 className="mb-1">{count(step.attempts.length, 'attempt')}</h3>
+      <ul className="divide-y divide-rule border-y border-rule">
+        {step.attempts.map((attempt) => (
+          <li key={attempt.attempt_number} className="py-2.5">
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
+              <Status status={attempt.outcome} />
+              <span>
+                {formatClock(attempt.started_at)}, took{' '}
+                {durationBetween(attempt.started_at, attempt.finished_at)}
+              </span>
+              <span className="text-[0.93rem] wrap-anywhere text-ink-soft">
+                Worker {attempt.worker_id}
+              </span>
+            </p>
+            {attempt.error_message && <p className="mt-1">{attempt.error_message}</p>}
+            {attempt.ai_calls.map((call, index) => (
+              <AiCall key={index} call={call} />
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+const CALL_RESULT: Record<string, string> = {
+  valid: 'usable answer',
+  invalid: 'answer not usable',
+  unavailable: 'no answer',
+  timeout: 'too slow',
+  too_large: 'document too long',
+}
+
+function AiCall({ call }: { call: Schemas['AiCallOut'] }) {
+  const tokens = call.input_tokens !== null && call.output_tokens !== null
+  return (
+    <details className="mt-2 rounded border border-rule px-3 py-2">
+      <summary className="cursor-pointer">
+        {call.provider === 'mock' ? 'Stored answer of the mock, no model used' : call.model}:{' '}
+        {CALL_RESULT[call.status] ?? call.status}
+      </summary>
+      <div className="mt-2 space-y-2 text-[0.93rem]">
+        <p className="text-ink-soft">
+          Prompt {call.prompt_version}, {call.duration_ms} ms
+          {tokens && `, ${call.input_tokens} tokens read, ${call.output_tokens} tokens written`}
+        </p>
+        {call.problem && <p>Problem: {call.problem}</p>}
+        {call.raw_response && (
+          <pre
+            tabIndex={0}
+            aria-label="Answer of the model"
+            className="max-h-64 overflow-auto bg-ledger/60 p-2.5 font-mono text-[0.87rem] whitespace-pre-wrap wrap-anywhere"
+          >
+            {call.raw_response}
+          </pre>
+        )}
+      </div>
+    </details>
+  )
+}
+
+const EVENT_LABELS: Record<string, string> = {
+  run_started: 'Run started',
+  run_succeeded: 'Run succeeded',
+  run_failed: 'Run failed',
+  run_cancelled: 'Run cancelled',
+  node_started: 'Started',
+  node_succeeded: 'Succeeded',
+  node_failed: 'Failed',
+  node_will_retry: 'Failed, will be tried again',
+  nodes_skipped: 'Skipped steps on a path that was not taken',
+  approval_requested: 'Asked for approval',
+  approval_decided: 'Decision recorded',
+  late_result_discarded: 'Late result of a replaced worker discarded',
+}
+
+function Log({ run, names }: { run: Run; names: Map<string, string> }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="sheet mt-6" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="cursor-pointer px-5 py-3.5 font-semibold">Execution log</summary>
+      {open && <LogTable run={run} names={names} />}
+    </details>
+  )
+}
+
+function LogTable({ run, names }: { run: Run; names: Map<string, string> }) {
+  const events = useRunEvents(run.id, isActive(run.status))
+  if (events.isPending) return <Loading what="the log" />
+  if (events.isError) return <ErrorNote error={events.error} />
+  return (
+    <div className="overflow-x-auto border-t border-rule">
+      <table className="table text-[0.93rem]">
+        <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">Step</th>
+            <th scope="col">Event</th>
+            <th scope="col">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {events.data.map((event) => (
+            <tr key={event.id}>
+              <td className="whitespace-nowrap">{formatClock(event.at)}</td>
+              <td>{names.get(event.node_id ?? '') ?? ''}</td>
+              <td className={event.level === 'error' ? 'font-medium text-bad' : ''}>
+                {EVENT_LABELS[event.event_type] ?? event.event_type}
+              </td>
+              <td className="wrap-anywhere text-ink-soft">{describe(event.data, names)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function describe(data: Record<string, unknown>, names: Map<string, string>): string {
+  return Object.entries(data)
+    .map(([key, value]) => {
+      const text = Array.isArray(value)
+        ? value.map((item) => names.get(String(item)) ?? String(item)).join(', ')
+        : String(value)
+      return `${humanise(key)}: ${text}`
+    })
+    .join('; ')
+}

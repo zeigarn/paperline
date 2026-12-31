@@ -14,6 +14,7 @@ from paperline.api.routes.documents import DocumentOut, document_out
 from paperline.api.routes.runs import WorkflowRef, refused
 from paperline.api.schemas import Body, Cursor, Limit, LongText, Page, PersonOut, page
 from paperline.domain.graph import Graph
+from paperline.domain.node_types import Approval
 from paperline.domain.planner import NodeStatus
 from paperline.engine.runs import Refused, decide_approval
 from paperline.persistence.audit import audit
@@ -49,6 +50,8 @@ class ShownValue(BaseModel):
     key: str
     label: str
     value: Any
+    # True if a model proposed the value, so that the page can mark it.
+    from_ai: bool
 
 
 class ApprovalDetail(ApprovalOut):
@@ -129,11 +132,22 @@ def list_approvals(
     return page(items, limit, items)
 
 
+def _fields_from_ai(graph: Graph, node_id: str) -> set[str]:
+    types = {node.id: node.type for node in graph.nodes}
+    config = next(node.config for node in graph.nodes if node.id == node_id)
+    return {
+        field.key
+        for field in Approval.model_validate(config).fields
+        if types[field.value.node_id].startswith("ai.")
+    }
+
+
 def _detail(db: Db, approval_id: UUID, user: User) -> ApprovalDetail:
     row = db.execute(_query().where(ApprovalRequest.id == approval_id)).one_or_none()
     if row is None:
         raise not_found("This request")
-    approval, run = row[0], row[2]
+    approval, node_id, run, _, version, *_ = row
+    from_ai = _fields_from_ai(Graph.model_validate(version.graph), node_id)
     document = db.get(StoredDocument, run.document_id) if run.document_id else None
     read = db.scalar(
         select(NodeRun.output).where(
@@ -146,7 +160,10 @@ def _detail(db: Db, approval_id: UUID, user: User) -> ApprovalDetail:
         **_out(row, user).model_dump(),
         instructions=approval.instructions,
         comment=approval.comment,
-        fields=json.loads(approval.payload)["fields"],
+        fields=[
+            ShownValue(**field, from_ai=field["key"] in from_ai)
+            for field in json.loads(approval.payload)["fields"]
+        ],
         payload_hash=approval.payload_hash.hex(),
         document=document_out(document) if document else None,
         document_text=str(read["text"]) if read else None,

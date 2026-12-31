@@ -108,7 +108,7 @@ def _sum_equals(rule: SumEquals, outputs: Outputs) -> str | None:
     *addends, total = numbers
     if abs(sum(addends, Decimal(0)) - total) <= rule.tolerance:
         return None
-    names = " + ".join(_name(ref) for ref in rule.addends)
+    names = " + ".join(f"“{_name(ref)}”" for ref in rule.addends)
     return f"{names} is {sum(addends, Decimal(0))}, but “{_name(rule.total)}” is {total}."
 
 

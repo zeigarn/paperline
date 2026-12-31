@@ -3,7 +3,6 @@
 import logging
 import os
 import random
-import socket
 import threading
 import time
 from collections.abc import Callable
@@ -141,9 +140,10 @@ class Worker:
         options: WorkerOptions | None = None,
         *,
         storage_dir: Path = Path(),
+        name: str = "worker",
         on_hang: Callable[[], None] = _end_process,
     ) -> None:
-        self.id = f"{socket.gethostname()}-{os.getpid()}-{uuid4().hex[:6]}"
+        self.id = f"{name}-{uuid4().hex[:8]}"
         self._factory = factory
         self._handlers = handlers
         self._options = options or WorkerOptions()
