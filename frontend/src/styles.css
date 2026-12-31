@@ -1,0 +1,206 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/archivo/wdth.css';
+
+/*
+  The interface borrows from office paper: a pale green ledger sheet, one stamp ink for everything
+  that can be pressed, and a highlighter. The highlighter has one meaning only: a model proposed this
+  value and nobody has confirmed it yet.
+*/
+@theme {
+  --font-sans: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --color-ledger: #e9efea;
+  --color-ledger-deep: #dbe5dd;
+  --color-sheet: #ffffff;
+  --color-rule: #c3cfc6;
+  --color-rule-strong: #7c8c82;
+  --color-ink: #19222e;
+  --color-ink-soft: #4b5865;
+  --color-stamp: #2b3a9f;
+  --color-stamp-deep: #1f2b7c;
+  --color-stamp-pale: #e6e9f8;
+  --color-marker: #ffe25c;
+  --color-good: #17663f;
+  --color-good-pale: #dcefe3;
+  --color-bad: #a8201a;
+  --color-bad-pale: #fbe6e3;
+  --color-person: #75307f;
+  --color-person-pale: #f4e6f6;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-ledger);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    scrollbar-gutter: stable;
+  }
+  h1 {
+    font-size: 1.75rem;
+    font-weight: 640;
+    font-stretch: 112%;
+    line-height: 1.2;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: 1.15rem;
+    font-weight: 640;
+    font-stretch: 106%;
+    line-height: 1.3;
+  }
+  h3 {
+    font-size: 1rem;
+    font-weight: 640;
+  }
+  a {
+    color: var(--color-stamp);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  a:hover {
+    text-decoration-line: underline;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-stamp);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  ::selection {
+    background: var(--color-stamp-pale);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.35rem;
+    padding: 0.35rem 0.85rem;
+    border: 1px solid var(--color-rule-strong);
+    border-radius: 4px;
+    background: var(--color-sheet);
+    color: var(--color-ink);
+    font-weight: 560;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .button:hover:not(:disabled) {
+    border-color: var(--color-ink);
+    text-decoration: none;
+  }
+  .button:active:not(:disabled) {
+    translate: 0 1px;
+  }
+  .button:disabled {
+    cursor: not-allowed;
+    color: #6a7680;
+    background: var(--color-ledger);
+    border-color: var(--color-rule);
+  }
+  .button-primary:not(:disabled) {
+    background: var(--color-stamp);
+    border-color: var(--color-stamp);
+    color: #fff;
+  }
+  .button-primary:hover:not(:disabled) {
+    background: var(--color-stamp-deep);
+    border-color: var(--color-stamp-deep);
+  }
+  .button-danger:not(:disabled) {
+    color: var(--color-bad);
+    border-color: var(--color-bad);
+  }
+  .button-quiet {
+    border-color: transparent;
+    background: transparent;
+    padding-inline: 0.5rem;
+    color: var(--color-stamp);
+  }
+  .button-quiet:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--color-stamp-pale);
+  }
+
+  .input {
+    width: 100%;
+    min-height: 2.35rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--color-rule-strong);
+    border-radius: 4px;
+    background: var(--color-sheet);
+    color: var(--color-ink);
+  }
+  .input[aria-invalid='true'] {
+    border-color: var(--color-bad);
+    box-shadow: inset 0 0 0 1px var(--color-bad);
+  }
+  textarea.input {
+    min-height: 5rem;
+    line-height: 1.45;
+  }
+
+  .sheet {
+    background: var(--color-sheet);
+    border: 1px solid var(--color-rule);
+    border-radius: 3px;
+  }
+
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+  .table th {
+    padding: 0.55rem 0.9rem;
+    border-bottom: 1px solid var(--color-rule-strong);
+    color: var(--color-ink-soft);
+    font-size: 0.87rem;
+    font-weight: 560;
+    font-stretch: 92%;
+    white-space: nowrap;
+  }
+  .table td {
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid var(--color-rule);
+    vertical-align: top;
+  }
+  .table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .table-rows tbody tr:hover {
+    background: #f6f9f6;
+  }
+
+  .marker {
+    padding: 0.05em 0.3em;
+    background: var(--color-marker);
+    color: var(--color-ink);
+    border-radius: 2px;
+    box-decoration-break: clone;
+  }
+
+  @keyframes turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+  .turning {
+    animation: turn 1.4s linear infinite;
+  }
+}

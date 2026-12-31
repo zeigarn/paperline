@@ -1,5 +1,6 @@
 """Configuration from environment variables. No secret has a usable default."""
 
+import socket
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
@@ -25,7 +26,8 @@ class Settings(BaseSettings):
     max_document_characters: int = Field(default=200_000, ge=1000)
     max_active_runs_per_user: int = Field(default=100, ge=1)
 
-    # Worker
+    # Worker. The name appears in the execution history, the default is the host name.
+    worker_name: str = Field(default_factory=socket.gethostname, min_length=1, max_length=100)
     lease_seconds: int = Field(default=30, ge=2)
     heartbeat_seconds: float = Field(default=10, gt=0)
     poll_seconds: float = Field(default=1, gt=0)

@@ -19,6 +19,11 @@ from paperline.persistence.database import SessionFactory, make_engine, make_ses
 
 BACKEND = Path(__file__).parent.parent
 
+# The settings of the developer must not change what the tests see.
+for _name in [name for name in os.environ if name.startswith("PAPERLINE_")]:
+    if _name != "PAPERLINE_TEST_DATABASE_URL":
+        del os.environ[_name]
+
 
 def alembic_config(url: str) -> Config:
     config = Config(str(BACKEND / "alembic.ini"))

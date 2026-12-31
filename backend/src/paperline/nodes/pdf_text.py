@@ -1,7 +1,7 @@
 """Reads the text of a PDF file. Runs in its own process, because the file is untrusted.
 
-The process has no secrets in its environment, cannot write files, and has limits for memory and
-time. If the parser hangs or crashes, only this process is affected.
+The process has no secrets in its environment, cannot write into files, and has limits for memory
+and time. If the parser hangs or crashes, only this process is affected.
 """
 
 import json

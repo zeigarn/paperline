@@ -45,6 +45,7 @@ def work(_: argparse.Namespace) -> None:
         build_handlers(settings, make_provider(settings)),
         options,
         storage_dir=settings.storage_dir,
+        name=settings.worker_name,
     )
     stop = threading.Event()
     for name in (signal.SIGINT, signal.SIGTERM):
@@ -82,6 +83,21 @@ def seed_demo(arguments: argparse.Namespace) -> None:
     print(seed(make_session_factory(engine), settings, Path(arguments.samples)))
 
 
+def openapi(_: argparse.Namespace) -> None:
+    """The API description, from which the types of the frontend are generated."""
+    import json
+
+    from pydantic import SecretStr
+
+    from paperline.api.app import create_app
+    from paperline.persistence.database import make_engine, make_session_factory
+    from paperline.settings import Settings
+
+    url = "postgresql+psycopg://"  # never connected
+    app = create_app(Settings(database_url=SecretStr(url)), make_session_factory(make_engine(url)))
+    print(json.dumps(app.openapi(), indent=2, ensure_ascii=False))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="paperline")
     commands = parser.add_subparsers(required=True, metavar="command")
@@ -110,6 +126,9 @@ def main() -> None:
     command = commands.add_parser("seed-demo", help="add demo users, workflows and runs")
     command.add_argument("--samples", default="../samples", help="folder with sample documents")
     command.set_defaults(run=seed_demo)
+
+    command = commands.add_parser("openapi", help="print the OpenAPI description")
+    command.set_defaults(run=openapi)
 
     arguments = parser.parse_args()
     arguments.run(arguments)

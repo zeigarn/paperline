@@ -99,7 +99,7 @@ def test_the_parser_gets_no_secrets(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no resource limits")
-def test_the_parser_cannot_write_files(tmp_path: Path) -> None:
+def test_the_parser_cannot_write_into_files(tmp_path: Path) -> None:
     import subprocess
     import sys
 
@@ -107,5 +107,6 @@ def test_the_parser_cannot_write_files(tmp_path: Path) -> None:
         "from paperline.nodes.pdf_text import limit_resources; limit_resources(5)\n"
         f"open({str(tmp_path / 'x')!r}, 'w').write('x')"
     )
-    done = subprocess.run([sys.executable, "-c", code], capture_output=True, check=False)
-    assert done.returncode != 0
+    subprocess.run([sys.executable, "-c", code], capture_output=True, check=False)
+    # The limit is for the size, so an empty file can be created. Nothing can be written into it.
+    assert (tmp_path / "x").read_bytes() == b""
