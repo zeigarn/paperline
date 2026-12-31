@@ -84,7 +84,8 @@ def update_user(
     user_id: UUID, body: UserUpdate, db: Db, admin: User = allow(Permission.USER_MANAGE)
 ) -> UserOut:
     """Deactivating a user or setting a password ends all sessions of the user."""
-    user = db.get(User, user_id)
+    # Locked for the same reason as at sign-in: see there.
+    user = db.get(User, user_id, with_for_update={"key_share": True})
     if user is None:
         raise not_found("This user")
     if user.id == admin.id and (

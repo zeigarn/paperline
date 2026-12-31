@@ -1,5 +1,5 @@
-import { screen, within } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
 import { open, problem } from './app'
 import { attempt, graph, run, step, version, workflow } from './data'
 
@@ -90,4 +90,38 @@ test('a refused start shows the problem at its field, and trying again keeps the
   expect(await screen.findByRole('button', { name: 'Run again' })).toBeVisible()
   expect(keys).toHaveLength(2)
   expect(keys[0]).toBe(keys[1])
+})
+
+test('trying again after a lost answer sends the same request and not a second document', async () => {
+  const bodies: unknown[] = []
+  const keys: (string | null)[] = []
+  let uploads = 0
+  // The test environment cannot send the content of a file.
+  vi.spyOn(FormData.prototype, 'append').mockImplementation(() => undefined)
+  const { user } = open('/workflows', {
+    'GET /api/v1/workflows': [{ ...workflow, trigger: 'trigger.document' }],
+    'GET /api/v1/workflows/w1/versions/1': {
+      ...version,
+      graph: { nodes: [{ id: 'start', type: 'trigger.document', name: 'Invoice' }], edges: [] },
+    },
+    'POST /api/v1/documents': () => ({ id: `d${++uploads}` }),
+    'POST /api/v1/workflows/w1/runs': (body, request) => {
+      bodies.push(body)
+      keys.push(request.headers.get('idempotency-key'))
+      return bodies.length === 1 ? problem(502, 'The answer was lost.') : run()
+    },
+    'GET /api/v1/runs/r1': run(),
+  })
+  await user.click(await screen.findByRole('button', { name: /^Start/ }))
+  const file = new File(['Total 5'], 'invoice.txt', { type: 'text/plain' })
+  await user.upload(await screen.findByLabelText('Document'), file)
+  // The test browser does not see the file as input of a required field, so it would not send.
+  const send = () => fireEvent.submit(screen.getByLabelText('Document').closest('form') ?? document)
+  send()
+  expect(await screen.findByText('The answer was lost.')).toBeVisible()
+  send()
+  await waitFor(() => expect(bodies).toHaveLength(2))
+  expect(uploads).toBe(1)
+  expect(bodies[1]).toEqual(bodies[0])
+  expect(keys[1]).toBe(keys[0])
 })

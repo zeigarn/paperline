@@ -9,10 +9,12 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import OperationalError
 
 from paperline.domain.planner import NodeStatus
 from paperline.engine.queue import claim_next, finish, recover_lost, renew
 from paperline.engine.results import Completed, NodeContext, RecordToSave
+from paperline.engine.runs import cancel_run
 from paperline.engine.worker import Worker, WorkerOptions
 from paperline.persistence.database import SessionFactory
 from paperline.persistence.models import NodeAttempt, NodeRun, Record, RunEvent
@@ -138,11 +140,14 @@ class TestLostLease:
             discarded = select(func.count()).where(RunEvent.event_type == "late_result_discarded")
             assert session.scalar(discarded) == 2
 
+    @pytest.mark.parametrize(("attempts", "tried"), [(1, 3), (4, 4)])
     def test_a_node_that_always_kills_its_worker_is_not_repeated_forever(
-        self, session_factory: SessionFactory, user: UUID
+        self, session_factory: SessionFactory, user: UUID, attempts: int, tried: int
     ) -> None:
-        run_id = self.one_node(session_factory, user, attempts=2)
-        for _ in range(2):
+        """A lost worker is rarely the fault of the step, so three attempts are the minimum."""
+        run_id = self.one_node(session_factory, user, attempts=attempts)
+        for number in range(tried):
+            assert run_of(session_factory, run_id).status == "running", number
             with session_factory.begin() as session:
                 session.execute(
                     update(NodeRun)
@@ -211,6 +216,46 @@ class TestLostLease:
         )
         worker.run_once()
         assert released.is_set()
+
+    def test_a_handler_that_hangs_after_a_cancellation_ends_the_worker_too(
+        self, session_factory: SessionFactory, user: UUID
+    ) -> None:
+        value = graph({"start": MANUAL, "a": record()}, "start.out > a")
+        value.nodes[1].timeout_seconds = 1
+        run_id = start(session_factory, publish(session_factory, value, user), user)
+        released = threading.Event()
+
+        def hang(_: NodeContext) -> Completed:
+            with session_factory.begin() as session:
+                cancel_run(session, run_id)
+            assert released.wait(10), "The worker was not ended."
+            return saved()
+
+        worker = Worker(
+            session_factory, HANDLERS | {"record.save": hang}, FAST, on_hang=released.set
+        )
+        worker.run_once()
+        assert released.is_set()
+        assert run_of(session_factory, run_id).status == "cancelled"
+
+    def test_a_lost_database_is_no_defect_of_the_step(
+        self, session_factory: SessionFactory, user: UUID, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        run_id = self.one_node(session_factory, user, attempts=1)
+
+        def unavailable(*_: object) -> NodeContext:
+            raise OperationalError("SELECT 1", {}, Exception("the connection is lost"))
+
+        with monkeypatch.context() as patch:
+            patch.setattr("paperline.engine.worker.load_context", unavailable)
+            with pytest.raises(OperationalError):
+                make_worker(session_factory).run_once()
+        expire(session_factory)
+        assert recover_lost(session_factory, SEEDED) == 1
+        with session_factory.begin() as session:
+            session.execute(update(NodeRun).values(available_at=func.now()))
+        work(make_worker(session_factory))
+        assert run_of(session_factory, run_id).status == "succeeded"
 
 
 def test_the_database_refuses_a_running_node_without_a_lease(

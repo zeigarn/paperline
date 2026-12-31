@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import ClassVar
 
@@ -8,6 +9,8 @@ from sqlalchemy import func, select, update
 
 from paperline.persistence.database import SessionFactory
 from paperline.persistence.models import AuditEvent, LoginThrottle, User, UserSession
+from paperline.security.passwords import hash_password
+from paperline.security.throttle import count_attempt
 from tests.api.conftest import PASSWORD, SignIn, add_account
 
 pytestmark = pytest.mark.integration
@@ -86,9 +89,69 @@ def test_repeated_failures_have_to_wait_even_with_the_right_password(
     assert attempt(app, email) == 401, "a correct password resets the count"
 
 
-def test_one_address_cannot_try_many_accounts(app: FastAPI) -> None:
+def test_guesses_at_the_same_moment_are_counted_one_after_the_other(
+    session_factory: SessionFactory,
+) -> None:
+    for _ in range(4):
+        with session_factory.begin() as session:
+            assert count_attempt(session, "account", "a@example.org") == 0
+
+    def guess() -> int:
+        with session_factory.begin() as session:
+            return count_attempt(session, "account", "a@example.org")
+
+    with ThreadPoolExecutor(1) as pool:
+        with session_factory.begin() as session:
+            assert count_attempt(session, "account", "a@example.org") == 0  # the last free one
+            other = pool.submit(guess)
+            with pytest.raises(TimeoutError):
+                other.result(timeout=0.5)
+        assert other.result() > 0
+
+
+def test_one_address_cannot_try_many_accounts(
+    app: FastAPI, session_factory: SessionFactory
+) -> None:
     results = [attempt(app, f"user{i}@example.org") for i in range(31)]
     assert results == [401] * 30 + [429]
+    victim = add_account(session_factory, "operator")
+    counted = select(func.count()).select_from(LoginThrottle)
+    with session_factory() as session:
+        before = session.scalar(counted)
+    assert [attempt(app, victim) for _ in range(6)] == [429] * 6
+    with session_factory.begin() as session:
+        assert session.scalar(counted) == before, "a blocked address cannot block an account"
+        session.execute(update(LoginThrottle).values(updated_at=func.now() - timedelta(hours=1)))
+        session.execute(update(LoginThrottle).values(blocked_until=None))
+    assert attempt(app, victim, PASSWORD) == 200
+    with session_factory() as session:
+        assert session.scalar(counted) == 1, "old counts are deleted, only the address is left"
+
+
+def test_a_password_that_was_replaced_cannot_open_a_session(
+    app: FastAPI, session_factory: SessionFactory
+) -> None:
+    """Somebody signs in with the old password while an administrator sets a new one."""
+    email = add_account(session_factory, "operator")
+    with ThreadPoolExecutor(1) as pool:
+        with session_factory.begin() as session:
+            user = session.scalars(select(User).where(User.email == email).with_for_update()).one()
+            signing_in = pool.submit(attempt, app, email, PASSWORD)
+            with pytest.raises(TimeoutError):
+                signing_in.result(timeout=0.5)
+            user.password_hash = hash_password("another long password")
+        assert signing_in.result() == 401
+
+
+def test_the_current_password_cannot_be_guessed_in_an_open_session(sign_in: SignIn) -> None:
+    client = sign_in("operator")
+
+    def change(current: str) -> int:
+        body = {"current_password": current, "new_password": "another long password"}
+        return client.post("/api/v1/auth/password", json=body).status_code
+
+    assert [change("wrong") for _ in range(6)] == [403] * 5 + [429]
+    assert change(PASSWORD) == 429
 
 
 def test_changing_the_password_ends_the_other_sessions(

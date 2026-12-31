@@ -4,6 +4,7 @@ import json
 import socket
 import threading
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
@@ -64,7 +65,7 @@ def context(address: str, secret_name: str | None = "WEBHOOK_SECRET_T", **more: 
         "outputs": {"approve": {"values": {"total": "12.50"}}},
         "approved": {"approve": {"total": "12.50"}},
         "destination": Destination("Accounting", f"http://{address}/hook", secret_name),
-        "workflow_name": "Invoices",
+        "workflow_id": uuid4(),
         "step_name": "Tell accounting",
     }
     return NodeContext(uuid4(), uuid4(), "send", 1, config, timeout_seconds=5, **values | more)
@@ -163,6 +164,19 @@ def test_nothing_is_sent_without_an_approval(receiver: Receiver) -> None:
     address = f"127.0.0.1:{receiver.server_port}"
     failure = failure_of(sender(address), context(address, approved={}))
     assert failure.code == "NOT_APPROVED"
+    assert receiver.messages == {}
+
+
+def test_a_result_that_can_repeat_a_model_is_refused_at_the_last_moment(receiver: Receiver) -> None:
+    address = f"127.0.0.1:{receiver.server_port}"
+    config = SendWebhook.model_validate(
+        {"destination_id": DESTINATION, "data": {"note": ref("check.summary")}}
+    )
+    value = replace(
+        context(address, outputs={"check": {"summary": "98765.43"}}, unapproved={"check"}),
+        config=config,
+    )
+    assert failure_of(sender(address), value).code == "NOT_APPROVED"
     assert receiver.messages == {}
 
 

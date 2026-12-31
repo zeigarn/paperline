@@ -183,6 +183,56 @@ class TestAiNeedsApproval:
         value.nodes[-1].config["data"] = {"total": ref(path)}  # type: ignore[assignment]
         assert set(errors(value)) == {"SENDS_UNSEEN_VALUE"}
 
+    @pytest.mark.parametrize(
+        "path", ["check.summary", "check.problems", "check.passed", "route.case"]
+    )
+    def test_a_result_that_repeats_a_value_of_the_model_cannot_be_sent(self, path: str) -> None:
+        """A rule says "98765.43 is too high", and a branch reveals what the model chose."""
+        rule = {"kind": "decimal_range", "field": ref("extract.total"), "maximum": 0}
+        nodes = {
+            "start": START, "read": READ, "extract": EXTRACT,
+            "check": ("validate", {"rules": [rule]}),
+            "route": branch("check.passed", 0), "approve": APPROVAL,
+            "send": ("webhook.send", {"destination_id": DESTINATION, "data": {"note": ref(path)}}),
+        }  # fmt: skip
+        value = graph(
+            nodes,
+            "start.out > read", "read.out > extract", "extract.out > check", "check.valid > route",
+            "check.invalid > route", "route.high > approve", "route.else > approve",
+            "approve.approved > send",
+        )  # fmt: skip
+        assert set(errors(value)) == {"SENDS_UNSEEN_VALUE"}
+
+    def test_a_check_of_the_start_values_can_be_sent(self) -> None:
+        rule = {"kind": "decimal_range", "field": ref("start.amount"), "maximum": 0}
+        value = graph(
+            {
+                "start": MANUAL,
+                "check": ("validate", {"rules": [rule]}),
+                "send": (
+                    "webhook.send",
+                    {"destination_id": DESTINATION, "data": {"note": ref("check.summary")}},
+                ),
+            },
+            "start.out > check", "check.valid > send", "check.invalid > send",
+        )  # fmt: skip
+        assert errors(value) == {}
+
+    @pytest.mark.parametrize("other", [record(), APPROVAL], ids=["a step", "another approval"])
+    def test_another_way_to_the_webhook_would_ignore_a_rejection(
+        self, other: tuple[str, dict[str, object]]
+    ) -> None:
+        """One live connection starts a step, so the webhook would run after "rejected"."""
+        value = graph(
+            {"start": START, "read": READ, "extract": EXTRACT, "approve": APPROVAL, "other": other,
+             "send": WEBHOOK},
+            "start.out > read", "read.out > extract", "extract.out > approve",
+            "approve.approved > send",
+            "extract.out > other" if other[0] == "approval" else "start.out > other",
+            f"other.{'approved' if other[0] == 'approval' else 'out'} > send",
+        )  # fmt: skip
+        assert set(errors(value)) == {"SENDS_REJECTED_VALUE"}
+
     def test_rejected_values_cannot_be_sent(self) -> None:
         value = invoice()
         value.edges[-1].port = "rejected"

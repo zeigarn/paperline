@@ -15,10 +15,11 @@ named output.
 | Check rules | all pass, one fails | 5 s | 1 | nothing |
 | Branch | one for each case, otherwise | 5 s | 1 | nothing |
 | Approval | approved, rejected | none while waiting | 1 | nothing |
-| Save record | next | 5 s | 3 | a lost worker |
+| Save record | next | 5 s | 3 | unexpected errors |
 | Send webhook | next | 15 s | 5 | network errors, 408, 425, 429 and 5xx |
 
-Time limit and attempts can be changed for each step in the editor.
+Time limit and attempts can be changed for each step in the editor. If a worker disappears, which is
+rarely the fault of the step, every step gets at least three attempts.
 
 A setting can use the result of an earlier step: `{"$ref": "nodes.extract.output.total"}`.
 Conditions are data and not code. There is no expression language and no `eval`.
@@ -30,7 +31,12 @@ Conditions are data and not code. There is no expression language and no `eval`.
 - A setting that is not valid, or a reference to a step that does not come before.
 - **The answer of a model could reach a webhook without a person.** All approvals are taken out of
   the graph. If a webhook can still be reached from a model, the workflow is refused.
-- A webhook sends a value that the approver did not see, or a value of a rejected request.
+- **A webhook uses a result that can contain something from a model or a document**, and not the
+  values of an approval. This includes rules and branches that look at such a result: the message
+  "98765.43 is too high" repeats what the model said. A value that a person typed at the start can be
+  sent.
+- A webhook sends values of an approval, but could also run without it. One live connection starts a
+  step, so a second way to the webhook would start it after a rejection too.
 - More than 50 steps or 100 connections.
 
 ## States of a step
@@ -102,13 +108,14 @@ Three details carry the correctness:
 - **Trying again.** The delay is random between zero and `min(60 s, 2 s × 2^attempt)`. Without the
   random part, everything that failed together would come back together. `Retry-After` of a receiver
   is respected up to five minutes.
-- **A lost worker counts as an attempt.** Otherwise a document that crashes the worker would be tried
-  forever.
+- **A lost worker counts as an attempt**, but at least three are allowed. Without a limit, a document
+  that crashes the worker would be tried forever.
 - **Lost work is found** by every worker, every five seconds: steps whose lease has run out follow
   the normal rule for trying again.
-- **A step that hangs.** Every network request has a deadline for all of it. PDF files are read in a
-  child process that can be killed. If a step still does not end, the process of the worker ends
-  itself, and another worker takes over.
+- **A step that hangs.** Every network request has one deadline for all of it, also if the other side
+  sends one byte after the other. PDF files are read in a child process that can be killed. If a step
+  still does not end, also after a cancellation, the process of the worker ends itself. Another
+  worker takes over, and Compose starts a new one.
 - **Cancelling** is effective at once. A request that is being sent at this moment cannot be called
   back, but its result is discarded.
 - **Stopping a worker** lets it finish its current step.
@@ -137,5 +144,8 @@ from this stored text, not from the results of the steps.
 | A worker that dies while sending repeats the same message | [`test_crashes.py`](../backend/tests/integration/test_crashes.py) |
 | Two steps that end together start the next one once | [`test_engine_races.py`](../backend/tests/integration/test_engine_races.py) |
 | A late result is discarded | [`test_engine_races.py`](../backend/tests/integration/test_engine_races.py) |
+| A step that hangs ends the worker | [`test_engine_races.py`](../backend/tests/integration/test_engine_races.py) |
+| A slow server cannot hold a worker | [`test_deadline.py`](../backend/tests/test_deadline.py) |
+| No value of a model reaches a webhook without a person | [`test_validation.py`](../backend/tests/domain/test_validation.py), [`test_webhook_node.py`](../backend/tests/test_webhook_node.py) |
 | Twenty identical requests create one run | [`test_engine.py`](../backend/tests/integration/test_engine.py) |
 | Everything survives a stop of all containers, also of the database | [`check-restart.sh`](../deploy/check-restart.sh), in CI |

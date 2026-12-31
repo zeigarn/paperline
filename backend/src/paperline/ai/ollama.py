@@ -1,7 +1,6 @@
 """A model on our own hardware, through the HTTP interface of Ollama."""
 
 import json
-import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -16,8 +15,10 @@ from paperline.ai.base import (
     AiTimeout,
     ProviderStatus,
 )
+from paperline.deadline import DeadlineTransport
 
 CONNECT_SECONDS = 5
+STATUS_SECONDS = 2
 # Enough for the longest useful answer. A model that repeats itself stops here.
 MOST_ANSWER_TOKENS = 4096
 
@@ -28,11 +29,20 @@ class OllamaProvider:
     def __init__(self, url: str, model: str, context_tokens: int) -> None:
         self.model = model
         self._context_tokens = context_tokens
-        # A proxy from the environment must never see the documents.
-        self._http = httpx.Client(base_url=url, trust_env=False, follow_redirects=False)
+        self._url = url
+
+    def _client(self, seconds: float) -> httpx.Client:
+        """For one request that takes at most `seconds`, however slowly the answer arrives."""
+        return httpx.Client(
+            base_url=self._url,
+            transport=DeadlineTransport(seconds),
+            # A proxy from the environment must never see the documents.
+            trust_env=False,
+            follow_redirects=False,
+            timeout=httpx.Timeout(seconds, connect=CONNECT_SECONDS),
+        )
 
     def generate(self, request: AiRequest) -> AiResponse:
-        deadline = time.monotonic() + request.timeout_seconds
         body = {
             "model": self.model,
             "messages": [
@@ -54,13 +64,15 @@ class OllamaProvider:
                 "num_predict": min(MOST_ANSWER_TOKENS, self._context_tokens // 4),
             },
         }
-        timeout = httpx.Timeout(request.timeout_seconds, connect=CONNECT_SECONDS)
         try:
-            with self._http.stream("POST", "/api/chat", json=body, timeout=timeout) as response:
+            with (
+                self._client(request.timeout_seconds) as http,
+                http.stream("POST", "/api/chat", json=body) as response,
+            ):
                 if response.status_code != 200:
                     response.read()
                     raise self._refusal(response.status_code, _message(response))
-                return _read(response.iter_lines(), deadline)
+                return _read(response.iter_lines())
         except httpx.ConnectTimeout as error:
             raise AiError(self._unreachable()) from error
         except httpx.TimeoutException as error:
@@ -72,7 +84,8 @@ class OllamaProvider:
 
     def status(self) -> ProviderStatus:
         try:
-            response = self._http.get("/api/tags", timeout=2)
+            with self._client(STATUS_SECONDS) as http:
+                response = http.get("/api/tags")
             response.raise_for_status()
             names = {str(item["name"]) for item in response.json()["models"]}
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
@@ -82,7 +95,7 @@ class OllamaProvider:
         return ProviderStatus(False, self._missing())
 
     def _unreachable(self) -> str:
-        return f"Ollama cannot be reached at {self._http.base_url}. Is it running?"
+        return f"Ollama cannot be reached at {self._url}. Is it running?"
 
     def _missing(self) -> str:
         return f"The model {self.model} is not installed. Run: ollama pull {self.model}"
@@ -123,11 +136,9 @@ def _message(response: httpx.Response) -> str:
         return f"status {response.status_code}"
 
 
-def _read(lines: Iterator[str], deadline: float) -> AiResponse:
+def _read(lines: Iterator[str]) -> AiResponse:
     parts: list[str] = []
     for line in lines:
-        if time.monotonic() > deadline:
-            raise AiTimeout("The model did not finish its answer in time.")
         try:
             piece: dict[str, Any] = json.loads(line)
             if error := piece.get("error"):

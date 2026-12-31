@@ -30,7 +30,7 @@ TRY_AGAIN = {408, 425, 429, 500, 502, 503, 504}
 class WebhookSender:
     allowed_private: tuple[str, ...] = ()
     secrets: Mapping[str, str] = field(default_factory=lambda: os.environ)
-    verify: ssl.SSLContext | bool = True
+    certificates: ssl.SSLContext | None = None
 
     def __call__(self, context: NodeContext) -> Completed:
         config = context.config
@@ -41,7 +41,8 @@ class WebhookSender:
             )
         body = {
             "type": "workflow.step",
-            "workflow": context.workflow_name,
+            # No name: somebody could change it between two attempts, and the body must stay equal.
+            "workflow_id": str(context.workflow_id),
             "step": context.step_name,
             "run_id": str(context.run_id),
             "data": _approved_data(context, config),
@@ -59,7 +60,7 @@ class WebhookSender:
                 self._headers(destination, message_id, content),
                 timeout=timeout,
                 allowed_private=self.allowed_private,
-                verify=self.verify,
+                certificates=self.certificates,
             )
         except outbound.AddressRefused as error:
             raise NodeFailed("ADDRESS_REFUSED", str(error)) from error
@@ -115,7 +116,11 @@ def _approved_data(context: NodeContext, config: SendWebhook) -> dict[str, JsonV
     the step. Publishing already checks the graph. This is the check at the last moment."""
     data = context.data(config.data)
     for key, value in config.data.items():
-        if not isinstance(value, Ref) or not value.path.startswith("values."):
+        if not isinstance(value, Ref):
+            continue
+        if value.node_id in context.unapproved:
+            raise NodeFailed("NOT_APPROVED", f"“{key}” was not approved, so it is not sent.")
+        if not value.path.startswith("values."):
             continue
         approved = context.approved.get(value.node_id)
         field_name = value.path.removeprefix("values.")

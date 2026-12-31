@@ -4,28 +4,34 @@ import { humanise } from '../format'
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Shows any value of a step as text. Nothing from a document is ever rendered as markup. */
-export function Value({ value }: { value: unknown }) {
+/**
+ * Shows any value of a step as text. Nothing from a document is ever rendered as markup. With
+ * `turn`, a model proposed the value, and every part of it is marked.
+ */
+export function Value({ value, turn }: { value: unknown; turn?: number }) {
   if (value === null || value === undefined || value === '')
     return <span className="text-ink-soft italic">No value</span>
-  if (typeof value === 'boolean') return <>{value ? 'Yes' : 'No'}</>
-  if (Array.isArray(value)) return <List items={value} />
-  if (isObject(value)) return <Values values={value} />
-  return (
-    <span className="whitespace-pre-wrap wrap-anywhere">
-      {typeof value === 'string' ? value : JSON.stringify(value)}
-    </span>
-  )
+  if (Array.isArray(value)) return <List items={value} turn={turn} />
+  if (isObject(value)) return <Values values={value} proposed={() => turn !== undefined} />
+  const text =
+    typeof value === 'boolean' ? (
+      <>{value ? 'Yes' : 'No'}</>
+    ) : (
+      <span className="whitespace-pre-wrap wrap-anywhere">
+        {typeof value === 'string' ? value : JSON.stringify(value)}
+      </span>
+    )
+  return turn === undefined ? text : <Marked turn={turn}>{text}</Marked>
 }
 
-function List({ items }: { items: unknown[] }) {
+function List({ items, turn }: { items: unknown[]; turn: number | undefined }) {
   if (items.length === 0) return <span className="text-ink-soft italic">None</span>
   if (!items.every(isObject))
     return (
       <ul className="list-disc pl-5">
         {items.map((item, index) => (
           <li key={index}>
-            <Value value={item} />
+            <Value value={item} turn={turn} />
           </li>
         ))}
       </ul>
@@ -48,7 +54,7 @@ function List({ items }: { items: unknown[] }) {
             <tr key={index}>
               {columns.map((column) => (
                 <td key={column}>
-                  <Value value={item[column]} />
+                  <Value value={item[column]} turn={turn} />
                 </td>
               ))}
             </tr>
@@ -91,13 +97,7 @@ export function Values({
             {labels[key] ?? humanise(key)}
           </dt>
           <dd className="min-w-0 border-b border-rule pb-3 font-medium group-last:border-0 sm:pt-3">
-            {proposed?.(key) && value !== null && !isObject(value) && !Array.isArray(value) ? (
-              <Marked turn={index}>
-                <Value value={value} />
-              </Marked>
-            ) : (
-              <Value value={value} />
-            )}
+            <Value value={value} turn={proposed?.(key) ? index : undefined} />
           </dd>
         </div>
       ))}

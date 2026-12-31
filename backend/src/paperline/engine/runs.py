@@ -69,6 +69,26 @@ def read_trigger_input(
     return result
 
 
+def find_run(
+    session: Session, workflow_id: UUID, started_by: UUID, idempotency_key: str, request_hash: bytes
+) -> Run | None:
+    """The run that this request has already started."""
+    found = session.scalar(
+        select(Run).where(
+            Run.workflow_id == workflow_id,
+            Run.started_by == started_by,
+            Run.idempotency_key == idempotency_key,
+        )
+    )
+    if found is not None and found.request_hash != request_hash:
+        raise Refused(
+            "IDEMPOTENCY_KEY_REUSED",
+            "This idempotency key was already used for a different request.",
+            "conflict",
+        )
+    return found
+
+
 def start_run(
     session: Session,
     version: WorkflowVersion,
@@ -104,19 +124,8 @@ def start_run(
         .returning(Run.id)
     )
     if run_id is None:
-        existing = session.scalars(
-            select(Run).where(
-                Run.workflow_id == version.workflow_id,
-                Run.started_by == started_by,
-                Run.idempotency_key == idempotency_key,
-            )
-        ).one()
-        if existing.request_hash != request_hash:
-            raise Refused(
-                "IDEMPOTENCY_KEY_REUSED",
-                "This idempotency key was already used for a different request.",
-                "conflict",
-            )
+        existing = find_run(session, version.workflow_id, started_by, idempotency_key, request_hash)
+        assert existing is not None
         return existing, False
 
     graph = Graph.model_validate(version.graph)
