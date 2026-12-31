@@ -12,6 +12,11 @@ from paperline.domain.graph import Slug, Strict
 from paperline.domain.references import Ref, Value
 from paperline.domain.rules import AnyRule
 
+# Enough for the default model on a computer without a graphics card, see docs/models.md for the
+# measured times. The same document takes about the same time again, so a third attempt would only
+# make somebody wait longer.
+AI_TIMEOUT, AI_ATTEMPTS = 600, 2
+
 FieldType = Literal["text", "decimal", "date", "boolean", "choice", "list"]
 
 
@@ -126,12 +131,22 @@ class Approval(Strict):
     instructions: str = Field(default="", max_length=500)
     fields: Annotated[list[ShownField], Field(min_length=1, max_length=30)]
     allow_self_approval: bool = False
+    # Keys of the fields that identify the case, for example supplier and invoice number. If another
+    # request has the same values, the approver sees it.
+    unique_by: list[Slug] = Field(default_factory=list, max_length=5)
 
     @field_validator("fields")
     @classmethod
     def unique_keys(cls, fields: list[ShownField]) -> list[ShownField]:
         _unique([field.key for field in fields], "fields")
         return fields
+
+    @model_validator(mode="after")
+    def known_case(self) -> "Approval":
+        missing = sorted(set(self.unique_by) - {field.key for field in self.fields})
+        if missing:
+            raise ValueError(f"The case is identified by {', '.join(missing)}, which is not shown.")
+        return self
 
 
 class SaveRecord(Strict):
@@ -222,8 +237,8 @@ NODE_TYPES: dict[str, NodeType] = {
             AiExtract,
             _ai_ports,
             _extract_outputs,
-            timeout_seconds=120,
-            max_attempts=3,
+            timeout_seconds=AI_TIMEOUT,
+            max_attempts=AI_ATTEMPTS,
             fallback_port="unresolved",
         ),
         NodeType(
@@ -234,8 +249,8 @@ NODE_TYPES: dict[str, NodeType] = {
             AiClassify,
             _ai_ports,
             lambda _: {"label": "text", "reason": "text"},
-            timeout_seconds=120,
-            max_attempts=3,
+            timeout_seconds=AI_TIMEOUT,
+            max_attempts=AI_ATTEMPTS,
             fallback_port="unresolved",
         ),
         NodeType(

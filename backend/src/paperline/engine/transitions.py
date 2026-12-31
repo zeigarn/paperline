@@ -205,6 +205,7 @@ def wait_for_approval(session: Session, run: Run, node: NodeRun, wait: WaitForAp
             payload=wait.payload,
             payload_hash=wait.payload_hash,
             allow_self_approval=wait.allow_self_approval,
+            case_key=wait.case_key,
         )
     )
     _close_attempt(session, node, "waiting")

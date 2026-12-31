@@ -208,7 +208,13 @@ class TestApprovals:
         path = f"{API}/approvals/{item['id']}"
         detail = approver.get(path).json()
         assert detail["fields"] == [
-            {"key": "total", "label": "Total", "value": "12.50", "from_ai": False}
+            {
+                "key": "total",
+                "label": "Total",
+                "value": "12.50",
+                "from_ai": False,
+                "depends_on_ai": False,
+            }
         ]
 
         def decide(**body: str) -> Any:

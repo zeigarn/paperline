@@ -95,6 +95,9 @@ class TestInvoice:
         assert values["total_amount"] == "2056.31"
         origin = {field["key"]: field["from_ai"] for field in detail["fields"]}
         assert (origin["checks"], origin["iban"]) == (False, True)
+        # The result of the rules is calculated, but it says nothing more than the proposals.
+        depends = {field["key"]: field["depends_on_ai"] for field in detail["fields"]}
+        assert (depends["checks"], depends["iban"]) == (True, True)
         assert "Aurora Carta" in detail["document_text"]
         file = approver.get(f"{API}/documents/{detail['document']['id']}/content?inline=true")
         assert file.headers["content-disposition"].startswith("inline")

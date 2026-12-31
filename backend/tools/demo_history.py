@@ -21,14 +21,21 @@ from uuid import uuid4
 import httpx
 from sqlalchemy import text
 
-from paperline.demo import DEMO_USERS, DOCUMENT_RUNS, REQUESTS
+from paperline.demo import DEMO_USERS, REQUESTS
 from paperline.persistence.database import make_engine
 from paperline.settings import get_settings
 
 NAMES = {"invoice-approval": "Invoice approval", "contract-details": "Contract details"}
 SAMPLES = Path(__file__).parents[2] / "samples"
-# The files and requests of the demo, with those that end well more often
-FILES = [*DOCUMENT_RUNS[:3] * 2, DOCUMENT_RUNS[0], DOCUMENT_RUNS[3], *DOCUMENT_RUNS[4:] * 2]
+# Nobody receives the same invoice every day. These arrive once, and now and then by mistake again.
+ONCE = [
+    ("invoice-approval", "invoices/invoice-lavanda-it.pdf"),
+    ("contract-details", "contracts/contract-giardini-it.pdf"),
+    ("invoice-approval", "invoices/invoice-cinar-tr.pdf"),
+]
+AGAIN = ("invoice-approval", "invoices/invoice-aurora.pdf")
+# It never gets as far as a request, so it can come more often.
+SCAN = ("invoice-approval", "invoices/scan-without-text.pdf")
 BUSY = (6, 7, 5, 6, 4, 1, 1)  # Monday to Sunday
 
 # Table and the condition that finds the rows of one run
@@ -59,10 +66,25 @@ def sign_in(url: str, role: str, password: str) -> httpx.Client:
     return client
 
 
-def start(operator: httpx.Client, workflows: dict[str, str], choice: random.Random) -> None:
+def pick(number: int, of: int, choice: random.Random) -> tuple[str, str] | None:
+    """A document, or `None` for a support request."""
+    parts = {(place + 1) * of // (len(ONCE) + 1): file for place, file in enumerate(ONCE)}
+    if number in parts:
+        return parts[number]
+    if number == of * 3 // 5:
+        return AGAIN
+    return SCAN if choice.random() < 0.08 else None
+
+
+def start(
+    operator: httpx.Client,
+    workflows: dict[str, str],
+    choice: random.Random,
+    document: tuple[str, str] | None = None,
+) -> None:
     body: dict[str, object] = {}
-    if choice.random() < 0.6:
-        key, file = choice.choice(FILES)
+    if document is not None:
+        key, file = document
         workflow = workflows[NAMES[key]]
         with (SAMPLES / file).open("rb") as stream:
             uploaded = operator.post("/documents", files={"file": (Path(file).name, stream)})
@@ -93,8 +115,14 @@ def decide_all(approver: httpx.Client, choice: random.Random) -> None:
     for item in requests_of(approver):
         detail = approver.get(f"/approvals/{item['id']}").json()
         body = {"decision": "approved", "payload_hash": detail["payload_hash"]}
-        if choice.random() < 0.15:
+        failed = any(
+            field["key"].startswith("check") and field["value"] != "All checks passed."
+            for field in detail["fields"]
+        )
+        if failed or choice.random() < 0.15:
             body |= {"decision": "rejected", "comment": "The values do not match the document."}
+        elif any(earlier["needs_confirmation"] for earlier in detail["similar"]):
+            body |= {"decision": "rejected", "comment": "We have already approved this invoice."}
         approver.post(f"/approvals/{item['id']}/decision", json=body).raise_for_status()
 
 
@@ -122,7 +150,7 @@ def main() -> None:
         most = BUSY[(today - timedelta(days=back)).weekday()]
         dates += [back] * choice.randint(most // 2, most)
     for number, _ in enumerate(dates):
-        start(operator, workflows, choice)
+        start(operator, workflows, choice, pick(number, len(dates), choice))
         if number % 20 == 19:
             wait_until_quiet(operator)
             decide_all(approver, choice)
@@ -142,10 +170,11 @@ def main() -> None:
                 connection.execute(text(statement), {"run": run, "move": timedelta(days=back)})
         connection.execute(text("ALTER TABLE run_events ENABLE TRIGGER USER"))
 
-    for _ in range(7):
-        start(operator, workflows, choice)
+    # What is waiting today: requests, and an invoice that was approved weeks ago.
+    for document in (None, None, None, AGAIN, None):
+        start(operator, workflows, choice, document)
     wait_until_quiet(operator)
-    print(f"Added {len(dates) + 7} runs. {len(runs)} finished runs were moved to earlier days.")
+    print(f"Added {len(dates) + 5} runs. {len(runs)} finished runs were moved to earlier days.")
 
 
 if __name__ == "__main__":

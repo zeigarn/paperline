@@ -17,7 +17,8 @@ class StoredDocument(WithId, WithCreatedAt, Base):
     storage_key: Mapped[str] = mapped_column(unique=True)
     media_type: Mapped[str]
     size_bytes: Mapped[int] = mapped_column(BigInteger)
-    sha256: Mapped[bytes] = mapped_column(LargeBinary)
+    # Not unique: the same file can be used again. The approver sees that it was.
+    sha256: Mapped[bytes] = mapped_column(LargeBinary, index=True)
 
 
 class AiCall(WithId, WithCreatedAt, Base):

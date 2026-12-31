@@ -59,6 +59,7 @@ erDiagram
      uuid decided_by FK "can be empty"
      timestamptz decided_at "can be empty"
      text comment
+     bytea case_key "can be empty"
      uuid id PK
      timestamptz created_at
   }
