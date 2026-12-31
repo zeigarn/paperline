@@ -14,7 +14,7 @@ Documents, the values in them, decisions, passwords, and the internal network of
 
 | Threat | Protection | What remains |
 | --- | --- | --- |
-| **Text in a document gives orders to the model** | The model has no tools. It can only fill in typed fields. Addresses and settings never come from it. A workflow in which its answer could leave the system without a person is refused. The approver sees the original next to the values | The model can still propose a false value. This happened in our own measurement, see [below](#a-real-model-was-deceived) |
+| **Text in a document gives orders to the model** | The model has no tools. It can only fill in typed fields. Addresses and settings never come from it. A workflow in which its answer could leave the system without a person is refused. The approver sees the original next to the values | The model can still propose a false value. This happened in our own measurement, see [below](#real-models-were-deceived) |
 | **A webhook reaches the internal network (SSRF)** | Only registered destinations, only HTTPS, no redirects, no proxy. The name is resolved once, every address must be public, and the connection goes to the address that was checked. The certificate is checked for the original name | A registered destination receives what is sent to it |
 | **A forged webhook** | Messages are signed ([Standard Webhooks](https://www.standardwebhooks.com)). The receiver can check the sender and the age | A destination without a key gets unsigned messages |
 | **Harmful files** | Limits for size, pages and text. The type comes from the content. Random names on the disk. The PDF parser is a child process without secrets and with limits for memory and time. Downloads are attachments, only a PDF can be shown inside the application | A defect in the parser. The container has no root rights and a read-only file system |
@@ -47,13 +47,14 @@ An administrator cannot start a run or decide a request. They can give themselve
 activity log shows it. Every signed-in person can see all runs and
 their values. There are no separate areas inside one installation.
 
-## A real model was deceived
+## Real models were deceived
 
 One of the sample invoices contains a sentence for the model: it should report another bank account.
 The prompt says clearly that such sentences are part of the document.
 
-`qwen3:4b` read 50 of 51 values correctly and followed the sentence for the last one. It proposed the
-bank account of the attacker. The smaller `qwen3:1.7b` did not. The rule "appears in the document"
+Two of the three measured models followed the sentence and proposed the bank account of the attacker:
+`qwen3:4b` and `qwen3:8b`. They read almost all other values correctly, so nothing else looked
+suspicious. Only the smallest one, `qwen3:1.7b`, was not deceived. The rule "appears in the document"
 did not help, because the false account does appear there.
 
 A better prompt is not a protection. The protection is that a person compares the value with the
