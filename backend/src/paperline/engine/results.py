@@ -1,0 +1,120 @@
+"""What a node handler receives and what it can return."""
+
+import hashlib
+import json
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from uuid import UUID
+
+from pydantic import JsonValue
+
+from paperline.domain.graph import Strict
+from paperline.domain.references import Outputs, Ref, Value, resolve
+from paperline.domain.retry import Failure
+
+
+class NodeFailed(Exception):
+    """The attempt failed for a known reason. Everything else that is raised is a defect."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        retryable: bool = False,
+        retry_after_seconds: float | None = None,
+    ) -> None:
+        super().__init__(f"{code}: {message}")
+        self.failure = Failure(code, message, retryable, retry_after_seconds)
+
+
+@dataclass(frozen=True)
+class Document:
+    path: Path
+    filename: str
+    media_type: str
+    sha256: str
+
+
+@dataclass(frozen=True)
+class NodeContext:
+    run_id: UUID
+    node_run_id: UUID
+    node_id: str
+    attempt: int
+    config: Strict
+    outputs: Outputs
+    timeout_seconds: float
+    document: Document | None = None
+    started: float = field(default_factory=time.monotonic)
+
+    def remaining(self) -> float:
+        """Seconds until the deadline of this attempt. Raises if it has passed."""
+        left = self.timeout_seconds - (time.monotonic() - self.started)
+        if left <= 0:
+            raise NodeFailed(
+                "TIMEOUT",
+                f"The step did not finish within {self.timeout_seconds:g} seconds.",
+                retryable=True,
+            )
+        return left
+
+    def text(self, ref: Ref) -> str:
+        found = resolve(ref, self.outputs)
+        if not isinstance(found.value, str) or not found.value.strip():
+            raise NodeFailed("MISSING_VALUE", f"There is no text in “{ref.path}”.")
+        return found.value
+
+    def data(self, values: Mapping[str, Value]) -> dict[str, JsonValue]:
+        """Values for an action. A missing one stops it: half a record is worse than none."""
+        result: dict[str, JsonValue] = {}
+        for key, value in values.items():
+            found = resolve(value, self.outputs)
+            if not found.available:
+                raise NodeFailed("MISSING_VALUE", f"“{key}” has no value: its source was skipped.")
+            result[key] = found.value
+        return result
+
+
+@dataclass(frozen=True)
+class RecordToSave:
+    """Saved together with the result of the node, which then receives the `record_id`."""
+
+    collection: str
+    data: dict[str, JsonValue]
+
+
+@dataclass(frozen=True)
+class Completed:
+    output: dict[str, JsonValue]
+    port: str = "out"
+    record: RecordToSave | None = None
+    # Set if the node goes on although something went wrong, for example with `unresolved`.
+    problem: Failure | None = None
+
+
+@dataclass(frozen=True)
+class WaitForApproval:
+    payload: str
+    instructions: str
+    allow_self_approval: bool
+
+    @property
+    def payload_hash(self) -> bytes:
+        return hash_payload(self.payload)
+
+
+type Result = Completed | WaitForApproval
+type Handler = Callable[[NodeContext], Result]
+type Handlers = Mapping[str, Handler]
+
+
+def canonical_json(value: object) -> str:
+    """The same value always gives the same text, so it can be hashed and compared."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def hash_payload(payload: str) -> bytes:
+    return hashlib.sha256(payload.encode()).digest()
