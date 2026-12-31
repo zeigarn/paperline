@@ -1,0 +1,10 @@
+# The rules of gitleaks, with the values that are public on purpose.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Keys of the demo and of the published test vector of Standard Webhooks"
+regexes = [
+  '''whsec_cGFwZXJsaW5lLWRlbW8ta2V5LW5vdC1hLXNlY3JldA==''',
+  '''whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw''',
+]
