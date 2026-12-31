@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "paperline"
-version = "0.1.0"
+version = "1.0.0"
 description = "Durable document workflows: AI proposes, rules check, a person decides"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
