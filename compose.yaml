@@ -1,6 +1,16 @@
 # The complete application: docker compose up --build
 name: paperline
 
+x-webhooks: &webhooks
+  # Exact exceptions for private addresses, for example receiver:9000. Empty means: only public ones.
+  PAPERLINE_WEBHOOK_ALLOWED_PRIVATE_HOSTS: ${PAPERLINE_WEBHOOK_ALLOWED_PRIVATE_HOSTS:-}
+  WEBHOOK_SECRET_DEMO: ${WEBHOOK_SECRET_DEMO:-}
+
+# Signing keys for your own destinations: one line for each, WEBHOOK_SECRET_NAME=whsec_...
+x-webhook-secrets: &webhook-secrets
+  - path: ./webhook-secrets.env
+    required: false
+
 x-backend: &backend
   build: ./backend
   image: paperline-backend
@@ -34,8 +44,9 @@ services:
 
   api:
     <<: *backend
+    env_file: *webhook-secrets
     environment:
-      <<: *backend-environment
+      <<: [*backend-environment, *webhooks]
       PAPERLINE_ALLOWED_ORIGINS: ${PAPERLINE_ALLOWED_ORIGINS:-http://localhost:8088}
       PAPERLINE_COOKIE_SECURE: ${PAPERLINE_COOKIE_SECURE:-true}
     depends_on:
@@ -70,8 +81,9 @@ services:
     <<: *backend
     # More throughput: docker compose up --scale worker=3
     command: ["paperline", "worker"]
+    env_file: *webhook-secrets
     environment:
-      <<: *backend-environment
+      <<: [*backend-environment, *webhooks]
       PAPERLINE_AI_PROVIDER: ${PAPERLINE_AI_PROVIDER:-ollama}
       # Ollama runs on the host, where it can use the graphics card.
       PAPERLINE_OLLAMA_URL: ${PAPERLINE_CONTAINER_OLLAMA_URL:-http://host.docker.internal:11434}
@@ -90,13 +102,23 @@ services:
     profiles: [demo]
     command: ["paperline", "seed-demo", "--samples", "/samples"]
     environment:
-      <<: *backend-environment
+      <<: [*backend-environment, *webhooks]
       PAPERLINE_DEMO_PASSWORD: ${PAPERLINE_DEMO_PASSWORD:-}
     depends_on:
       migrate: { condition: service_completed_successfully }
     volumes:
       - documents:/data/documents
       - ./samples:/samples:ro
+
+  # A small system that receives the webhooks of the demo: http://localhost:9099 lists them
+  receiver:
+    <<: *backend
+    profiles: [demo]
+    command: ["paperline", "demo-receiver", "--host", "0.0.0.0"]
+    environment:
+      WEBHOOK_SECRET_DEMO: ${WEBHOOK_SECRET_DEMO:-}
+    ports: ["127.0.0.1:${PAPERLINE_RECEIVER_PORT:-9099}:9000"]
+    restart: unless-stopped
 
 volumes:
   database:

@@ -39,6 +39,13 @@ class Document:
 
 
 @dataclass(frozen=True)
+class Destination:
+    name: str
+    url: str
+    secret_name: str | None
+
+
+@dataclass(frozen=True)
 class AiCallLog:
     provider: str
     model: str
@@ -61,6 +68,11 @@ class NodeContext:
     outputs: Outputs
     timeout_seconds: float
     document: Document | None = None
+    workflow_name: str = ""
+    step_name: str = ""
+    destination: Destination | None = None
+    # The payload of every approval in this run that a person approved, by the ID of the node.
+    approved: Mapping[str, Mapping[str, JsonValue]] = field(default_factory=dict)
     started: float = field(default_factory=time.monotonic)
     # Handlers add an entry for every request to a model, also for the failed ones.
     ai_calls: list[AiCallLog] = field(default_factory=list)

@@ -15,7 +15,13 @@ from paperline.domain.graph import Graph
 from paperline.domain.node_types import NODE_TYPES
 from paperline.domain.validation import Issue, validate_graph
 from paperline.persistence.audit import audit
-from paperline.persistence.models import Run, User, Workflow, WorkflowVersion
+from paperline.persistence.models import (
+    Run,
+    User,
+    WebhookDestination,
+    Workflow,
+    WorkflowVersion,
+)
 from paperline.security.permissions import Permission
 from paperline.templates import Template, load_templates
 
@@ -212,10 +218,15 @@ def update_workflow(
     return _describe(db, [workflow])[0]
 
 
-def _draft(workflow: Workflow, response: Response) -> DraftOut:
+def _issues(db: Session, graph: Graph) -> list[Issue]:
+    active = db.scalars(select(WebhookDestination.id).where(WebhookDestination.is_active))
+    return validate_graph(graph, set(active))
+
+
+def _draft(db: Session, workflow: Workflow, response: Response) -> DraftOut:
     graph = Graph.model_validate(workflow.draft_graph)
     response.headers["ETag"] = f'"{workflow.draft_revision}"'
-    return DraftOut(graph=graph, revision=workflow.draft_revision, issues=validate_graph(graph))
+    return DraftOut(graph=graph, revision=workflow.draft_revision, issues=_issues(db, graph))
 
 
 def _check_revision(workflow: Workflow, revision: int) -> None:
@@ -231,7 +242,7 @@ def _check_revision(workflow: Workflow, revision: int) -> None:
 def get_draft(
     workflow_id: UUID, response: Response, db: Db, _: User = allow(Permission.WORKFLOW_EDIT)
 ) -> DraftOut:
-    return _draft(get_workflow_or_404(db, workflow_id), response)
+    return _draft(db, get_workflow_or_404(db, workflow_id), response)
 
 
 @router.put("/workflows/{workflow_id}/draft")
@@ -254,7 +265,7 @@ def save_draft(
     workflow.updated_at = func.now()
     audit(db, user.id, "draft.saved", "workflow", workflow.id, revision=workflow.draft_revision)
     db.flush()
-    return _draft(workflow, response)
+    return _draft(db, workflow, response)
 
 
 @router.post("/workflows/{workflow_id}/draft/validate")
@@ -263,7 +274,7 @@ def validate_draft(
 ) -> list[Issue]:
     """Checks a graph without saving it."""
     get_workflow_or_404(db, workflow_id)
-    return validate_graph(graph)
+    return _issues(db, graph)
 
 
 @router.post("/workflows/{workflow_id}/versions", status_code=201)
@@ -276,7 +287,7 @@ def publish_version(
     """Turns the draft into the next version. Runs that are active keep their version."""
     workflow = get_workflow_or_404(db, workflow_id, lock=True)
     _check_revision(workflow, body.revision)
-    issues = validate_graph(Graph.model_validate(workflow.draft_graph))
+    issues = _issues(db, Graph.model_validate(workflow.draft_graph))
     errors = [issue.model_dump() for issue in issues if issue.severity == "error"]
     if errors:
         raise ApiError(

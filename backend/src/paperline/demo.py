@@ -7,15 +7,24 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from paperline.domain.graph import Graph
+from paperline.domain.graph import Edge, Graph, Node, Position
 from paperline.engine.runs import read_trigger_input, start_run
 from paperline.persistence.audit import audit
 from paperline.persistence.database import SessionFactory
-from paperline.persistence.models import StoredDocument, User, UserRole, Workflow, WorkflowVersion
+from paperline.persistence.models import (
+    StoredDocument,
+    User,
+    UserRole,
+    WebhookDestination,
+    Workflow,
+    WorkflowVersion,
+)
 from paperline.security.files import save_upload
 from paperline.security.passwords import hash_password
 from paperline.settings import Settings
 from paperline.templates import load_templates
+
+RECEIVER = "receiver:9000"
 
 DEMO_USERS = {
     "administrator": ("admin@paperline.example", "Ada Admin"),
@@ -77,7 +86,8 @@ def seed(factory: SessionFactory, settings: Settings, samples: Path) -> str:
             role: add_user(session, email, name, password, [role]).id
             for role, (email, name) in DEMO_USERS.items()
         }
-        versions = _publish_templates(session, users["administrator"])
+        destination = _add_receiver(session, settings, users["administrator"])
+        versions = _publish_templates(session, users["administrator"], destination)
         operator = users["operator"]
         for key, file in DOCUMENT_RUNS:
             document_id = _store(session, settings, samples / file, operator)
@@ -88,10 +98,47 @@ def seed(factory: SessionFactory, settings: Settings, samples: Path) -> str:
     return "Added three demo users, three workflows and ten runs."
 
 
-def _publish_templates(session: Session, admin: UUID) -> dict[str, WorkflowVersion]:
+def _add_receiver(session: Session, settings: Settings, admin: UUID) -> UUID | None:
+    """Only if the demo receiver of Compose is allowed. Without it, every webhook would fail."""
+    if RECEIVER not in settings.webhook_allowed_private_hosts:
+        return None
+    destination = WebhookDestination(
+        name="Demo accounting",
+        url=f"http://{RECEIVER}/invoices",
+        secret_name="WEBHOOK_SECRET_DEMO",  # noqa: S106 - the name of a variable
+        created_by=admin,
+    )
+    session.add(destination)
+    session.flush()
+    audit(session, admin, "destination.created", "destination", destination.id)
+    return destination.id
+
+
+def _send_after_saving(graph: Graph, destination: UUID) -> Graph:
+    """The example ends with a record. This adds the step that tells the accounting system."""
+    save = next(node for node in graph.nodes if node.type == "record.save")
+    node = Node(
+        id="send",
+        type="webhook.send",
+        name="Tell accounting",
+        config={"destination_id": str(destination), "data": save.config["data"]},
+        position=Position(x=save.position.x, y=save.position.y + 165),
+    )
+    return Graph(
+        nodes=[*graph.nodes, node],
+        edges=[*graph.edges, Edge(source=save.id, port="out", target=node.id)],
+    )
+
+
+def _publish_templates(
+    session: Session, admin: UUID, destination: UUID | None
+) -> dict[str, WorkflowVersion]:
     versions = {}
     for template in load_templates():
-        graph = template.graph.model_dump(mode="json")
+        source = template.graph
+        if destination is not None and template.key == "invoice-approval":
+            source = _send_after_saving(source, destination)
+        graph = source.model_dump(mode="json")
         workflow = Workflow(
             name=template.name,
             description=template.description,

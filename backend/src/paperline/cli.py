@@ -19,6 +19,12 @@ def serve(arguments: argparse.Namespace) -> None:
     )
 
 
+def receive(arguments: argparse.Namespace) -> None:
+    from paperline.receiver import serve_receiver
+
+    serve_receiver(arguments.host, arguments.port)
+
+
 def work(_: argparse.Namespace) -> None:
     import signal
     import threading
@@ -110,6 +116,11 @@ def main() -> None:
 
     command = commands.add_parser("worker", help="execute workflows")
     command.set_defaults(run=work)
+
+    command = commands.add_parser("demo-receiver", help="receive the webhooks of the demo")
+    command.add_argument("--host", default="127.0.0.1")
+    command.add_argument("--port", type=int, default=9000)
+    command.set_defaults(run=receive)
 
     command = commands.add_parser("create-user", help="add a user, for example the first one")
     command.add_argument("--email", required=True)

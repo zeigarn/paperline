@@ -140,11 +140,17 @@ def _one_of(rule: OneOf, outputs: Outputs) -> str | None:
     return f"“{_name(rule.field)}” is not one of: {', '.join(rule.values)}."
 
 
+def _occurs(value: str, text: str) -> bool:
+    """A long number can be written with and without spaces, for example a bank account."""
+    joined = value.replace(" ", "")
+    return value in text or (len(joined) >= 10 and joined in text.replace(" ", ""))
+
+
 def _appears_in_text(rule: AppearsInText, outputs: Outputs) -> str | None:
     value, text = _get(rule.field, outputs), _get(rule.text, outputs)
     if is_blank(value):
         return f"“{_name(rule.field)}” is missing."
-    if isinstance(text, str) and normalise_text(str(value)) in normalise_text(text):
+    if isinstance(text, str) and _occurs(normalise_text(str(value)), normalise_text(text)):
         return None
     return f"“{_name(rule.field)}” does not appear in the document."
 

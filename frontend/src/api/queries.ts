@@ -126,6 +126,13 @@ export function useNodeTypes() {
   })
 }
 
+export function useDestinations() {
+  return useQuery({
+    queryKey: ['destinations'],
+    queryFn: () => send(client.GET('/api/v1/destinations')),
+  })
+}
+
 export function useVersions(id: string) {
   return useQuery({
     queryKey: ['workflow', id, 'versions'],
