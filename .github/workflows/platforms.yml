@@ -1,0 +1,32 @@
+# The PDF reader depends on limits that every operating system handles in its own way. CI tests it on
+# Linux, and Docker runs only there. This is for the backend without Docker. It runs only on demand: by
+# hand, or if a pull request gets the label "check-platforms".
+name: PDF reader on other systems
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  pdf-reader:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'check-platforms'
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: 0.14.0
+      - run: uv sync --frozen
+      - run: uv run pytest -q tests/integration/test_document_reader.py
