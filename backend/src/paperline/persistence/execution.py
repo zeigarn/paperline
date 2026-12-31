@@ -55,6 +55,7 @@ class Run(WithId, WithCreatedAt, Base):
             name="finished_has_time",
         ),
         Index("ix_workflow_runs_status_id", "status", "id"),
+        Index("ix_workflow_runs_created_at", "created_at"),
         Index("ix_workflow_runs_started_by_status", "started_by", "status"),
     )
 
@@ -199,3 +200,8 @@ class WorkerSeen(Base):
     id: Mapped[str] = mapped_column(primary_key=True)
     started_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
     last_seen_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
+    version: Mapped[str]
+    ai_provider: Mapped[str]
+    ai_model: Mapped[str]
+    ai_available: Mapped[bool]
+    ai_detail: Mapped[str]

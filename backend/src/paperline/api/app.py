@@ -13,7 +13,9 @@ from paperline.api.routes import (
     destinations,
     documents,
     health,
+    metrics,
     runs,
+    system,
     users,
     workflows,
 )
@@ -47,7 +49,10 @@ def create_app(settings: Settings, session_factory: SessionFactory) -> FastAPI:
     install_error_handlers(app)
 
     api = APIRouter(prefix="/api/v1")
-    for module in (health, auth, users, workflows, documents, runs, approvals, destinations, admin):
+    for module in (
+        health, auth, users, workflows, documents, runs, approvals, destinations, admin, metrics,
+        system,
+    ):  # fmt: skip
         api.include_router(module.router)
     app.include_router(api)
     return app

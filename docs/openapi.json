@@ -1961,6 +1961,200 @@
           }
         }
       }
+    },
+    "/api/v1/metrics/overview": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Get Overview",
+        "description": "Runs that were started in the period.\n\n`processing` is the time that workers spent on a run, all attempts together. `waiting` is the\ntime from asking a person until the decision. They are separate because one run can be\nprocessed in a second and wait for a weekend.",
+        "operationId": "get_overview",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "description": "Length of the period, today included",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "Length of the period, today included"
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Where a day begins, for example `Europe/Rome`",
+              "default": "UTC",
+              "title": "Time Zone"
+            },
+            "description": "Where a day begins, for example `Europe/Rome`"
+          },
+          {
+            "name": "workflow_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only runs of this workflow",
+              "title": "Workflow Id"
+            },
+            "description": "Only runs of this workflow"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/metrics/steps": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Get Step Numbers",
+        "description": "The steps that workers finished, those that failed most often first.\n\nA step counts once per run. The durations are those of the successful attempts.",
+        "operationId": "get_step_numbers",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "description": "Length of the period, today included",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "Length of the period, today included"
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Where a day begins, for example `Europe/Rome`",
+              "default": "UTC",
+              "title": "Time Zone"
+            },
+            "description": "Where a day begins, for example `Europe/Rome`"
+          },
+          {
+            "name": "workflow_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only runs of this workflow",
+              "title": "Workflow Id"
+            },
+            "description": "Only runs of this workflow"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StepNumbers"
+                  },
+                  "title": "Response Get Step Numbers"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/status": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Get System Status",
+        "description": "What the API and the workers know about themselves. No setting and no secret is shown.",
+        "operationId": "get_system_status",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2373,6 +2567,29 @@
             ],
             "title": "Target Id"
           },
+          "target_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Name"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
           "details": {
             "additionalProperties": true,
             "type": "object",
@@ -2387,6 +2604,8 @@
           "action",
           "target_type",
           "target_id",
+          "target_name",
+          "run_id",
           "details"
         ],
         "title": "AuditOut"
@@ -2434,6 +2653,41 @@
         ],
         "title": "Consequence"
       },
+      "Day": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "succeeded": {
+            "type": "integer",
+            "title": "Succeeded"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "cancelled": {
+            "type": "integer",
+            "title": "Cancelled"
+          },
+          "open": {
+            "type": "integer",
+            "title": "Open"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "succeeded",
+          "failed",
+          "cancelled",
+          "open"
+        ],
+        "title": "Day",
+        "description": "Runs by the day on which they were started. `open` are those without a result yet."
+      },
       "Decision": {
         "properties": {
           "decision": {
@@ -2463,6 +2717,24 @@
           "payload_hash"
         ],
         "title": "Decision"
+      },
+      "Decisions": {
+        "properties": {
+          "approved": {
+            "type": "integer",
+            "title": "Approved"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approved",
+          "rejected"
+        ],
+        "title": "Decisions"
       },
       "Delivery": {
         "properties": {
@@ -2659,6 +2931,44 @@
           "issues"
         ],
         "title": "DraftOut"
+      },
+      "Durations": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "median_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Seconds"
+          },
+          "p95_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "median_seconds",
+          "p95_seconds"
+        ],
+        "title": "Durations",
+        "description": "Half of the values are below the median, 95 of 100 are below `p95_seconds`."
       },
       "Edge": {
         "properties": {
@@ -3169,6 +3479,57 @@
         ],
         "title": "NodeTypeOut"
       },
+      "Now": {
+        "properties": {
+          "running": {
+            "type": "integer",
+            "title": "Running"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          }
+        },
+        "type": "object",
+        "required": [
+          "running",
+          "waiting"
+        ],
+        "title": "Now",
+        "description": "The state at this moment, whatever the period is."
+      },
+      "Overview": {
+        "properties": {
+          "now": {
+            "$ref": "#/components/schemas/Now"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "processing": {
+            "$ref": "#/components/schemas/Durations"
+          },
+          "waiting": {
+            "$ref": "#/components/schemas/Durations"
+          },
+          "decisions": {
+            "$ref": "#/components/schemas/Decisions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "now",
+          "days",
+          "processing",
+          "waiting",
+          "decisions"
+        ],
+        "title": "Overview"
+      },
       "Page_ApprovalOut_": {
         "properties": {
           "items": {
@@ -3436,6 +3797,41 @@
           "revision"
         ],
         "title": "PublishRequest"
+      },
+      "Queue": {
+        "properties": {
+          "due": {
+            "type": "integer",
+            "title": "Due"
+          },
+          "oldest_due_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Due Seconds"
+          },
+          "delayed": {
+            "type": "integer",
+            "title": "Delayed"
+          },
+          "running": {
+            "type": "integer",
+            "title": "Running"
+          }
+        },
+        "type": "object",
+        "required": [
+          "due",
+          "oldest_due_seconds",
+          "delayed",
+          "running"
+        ],
+        "title": "Queue"
       },
       "RecordOut": {
         "properties": {
@@ -3768,6 +4164,136 @@
         ],
         "title": "ShownValue"
       },
+      "StepNumbers": {
+        "properties": {
+          "workflow_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workflow Id"
+          },
+          "workflow_name": {
+            "type": "string",
+            "title": "Workflow Name"
+          },
+          "node_id": {
+            "type": "string",
+            "title": "Node Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "finished": {
+            "type": "integer",
+            "title": "Finished"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "retried": {
+            "type": "integer",
+            "title": "Retried"
+          },
+          "most_common_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Common Error"
+          },
+          "durations": {
+            "$ref": "#/components/schemas/Durations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workflow_id",
+          "workflow_name",
+          "node_id",
+          "name",
+          "type",
+          "finished",
+          "failed",
+          "retried",
+          "most_common_error",
+          "durations"
+        ],
+        "title": "StepNumbers"
+      },
+      "Storage": {
+        "properties": {
+          "documents": {
+            "type": "integer",
+            "title": "Documents"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "documents",
+          "bytes"
+        ],
+        "title": "Storage"
+      },
+      "SystemStatus": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "database_version": {
+            "type": "string",
+            "title": "Database Version"
+          },
+          "schema_revision": {
+            "type": "string",
+            "title": "Schema Revision"
+          },
+          "workers": {
+            "items": {
+              "$ref": "#/components/schemas/WorkerOut"
+            },
+            "type": "array",
+            "title": "Workers"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/Queue"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/Storage"
+          },
+          "private_webhook_hosts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Private Webhook Hosts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "database_version",
+          "schema_revision",
+          "workers",
+          "queue",
+          "storage",
+          "private_webhook_hosts"
+        ],
+        "title": "SystemStatus"
+      },
       "Template": {
         "properties": {
           "key": {
@@ -4019,6 +4545,66 @@
           "created_at"
         ],
         "title": "VersionOut"
+      },
+      "WorkerOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen At"
+          },
+          "is_alive": {
+            "type": "boolean",
+            "title": "Is Alive"
+          },
+          "is_busy": {
+            "type": "boolean",
+            "title": "Is Busy"
+          },
+          "ai_provider": {
+            "type": "string",
+            "title": "Ai Provider"
+          },
+          "ai_model": {
+            "type": "string",
+            "title": "Ai Model"
+          },
+          "ai_available": {
+            "type": "boolean",
+            "title": "Ai Available"
+          },
+          "ai_detail": {
+            "type": "string",
+            "title": "Ai Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "started_at",
+          "last_seen_at",
+          "is_alive",
+          "is_busy",
+          "ai_provider",
+          "ai_model",
+          "ai_available",
+          "ai_detail"
+        ],
+        "title": "WorkerOut"
       },
       "WorkflowCreate": {
         "properties": {

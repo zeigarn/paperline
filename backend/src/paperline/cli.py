@@ -30,6 +30,7 @@ def work(_: argparse.Namespace) -> None:
     import threading
 
     from paperline.ai.factory import make_provider
+    from paperline.engine.presence import Presence
     from paperline.engine.worker import Worker, WorkerOptions
     from paperline.logs import configure_logging
     from paperline.nodes.registry import build_handlers
@@ -46,9 +47,21 @@ def work(_: argparse.Namespace) -> None:
         recovery_seconds=settings.recovery_seconds,
         timeout_grace_seconds=settings.timeout_grace_seconds,
     )
+    factory = make_session_factory(engine)
+    provider = make_provider(settings)
+
+    def describe_ai() -> dict[str, object]:
+        status = provider.status()
+        return {
+            "ai_provider": provider.name,
+            "ai_model": provider.model,
+            "ai_available": status.available,
+            "ai_detail": status.detail,
+        }
+
     worker = Worker(
-        make_session_factory(engine),
-        build_handlers(settings, make_provider(settings)),
+        factory,
+        build_handlers(settings, provider),
         options,
         storage_dir=settings.storage_dir,
         name=settings.worker_name,
@@ -56,7 +69,8 @@ def work(_: argparse.Namespace) -> None:
     stop = threading.Event()
     for name in (signal.SIGINT, signal.SIGTERM):
         signal.signal(name, lambda *_: stop.set())
-    worker.run(stop)
+    with Presence(factory, worker.id, describe_ai):
+        worker.run(stop)
 
 
 def create_user(arguments: argparse.Namespace) -> None:

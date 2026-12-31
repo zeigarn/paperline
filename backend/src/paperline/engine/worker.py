@@ -14,8 +14,7 @@ from typing import cast
 from uuid import uuid4
 
 from pydantic import JsonValue
-from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 
 from paperline.domain.graph import Graph
@@ -41,7 +40,6 @@ from paperline.persistence.models import (
     Run,
     StoredDocument,
     WebhookDestination,
-    WorkerSeen,
     Workflow,
     WorkflowVersion,
 )
@@ -211,13 +209,6 @@ class Worker:
         if time.monotonic() < self._next_recovery:
             return
         self._next_recovery = time.monotonic() + self._options.recovery_seconds
-        with self._factory.begin() as session:
-            statement = insert(WorkerSeen).values(id=self.id)
-            session.execute(
-                statement.on_conflict_do_update(
-                    index_elements=[WorkerSeen.id], set_={"last_seen_at": func.now()}
-                )
-            )
         if recovered := recover_lost(self._factory, self._random):
             logger.warning("lost_nodes_recovered", extra={"count": recovered})
 

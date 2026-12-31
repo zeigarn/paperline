@@ -55,6 +55,9 @@ ACCESS = {
     "PATCH /destinations/{destination_id}": ADMIN,
     "POST /destinations/{destination_id}/test": ADMIN,
     "GET /audit-events": ADMIN,
+    "GET /metrics/overview": ANYBODY,
+    "GET /metrics/steps": ANYBODY,
+    "GET /system/status": ADMIN,
 }
 PREFIX = "/api/v1"
 

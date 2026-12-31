@@ -660,6 +660,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/metrics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Overview
+         * @description Runs that were started in the period.
+         *
+         *     `processing` is the time that workers spent on a run, all attempts together. `waiting` is the
+         *     time from asking a person until the decision. They are separate because one run can be
+         *     processed in a second and wait for a weekend.
+         */
+        get: operations["get_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metrics/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Step Numbers
+         * @description The steps that workers finished, those that failed most often first.
+         *
+         *     A step counts once per run. The durations are those of the successful attempts.
+         */
+        get: operations["get_step_numbers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get System Status
+         * @description What the API and the workers know about themselves. No setting and no secret is shown.
+         */
+        get: operations["get_system_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -800,6 +866,10 @@ export interface components {
             target_type: string;
             /** Target Id */
             target_id: string | null;
+            /** Target Name */
+            target_name: string | null;
+            /** Run Id */
+            run_id: string | null;
             /** Details */
             details: {
                 [key: string]: unknown;
@@ -826,6 +896,25 @@ export interface components {
             /** Target */
             target: string;
         };
+        /**
+         * Day
+         * @description Runs by the day on which they were started. `open` are those without a result yet.
+         */
+        Day: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Succeeded */
+            succeeded: number;
+            /** Failed */
+            failed: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Open */
+            open: number;
+        };
         /** Decision */
         Decision: {
             /**
@@ -840,6 +929,13 @@ export interface components {
              * @default
              */
             comment: string;
+        };
+        /** Decisions */
+        Decisions: {
+            /** Approved */
+            approved: number;
+            /** Rejected */
+            rejected: number;
         };
         /** Delivery */
         Delivery: {
@@ -913,6 +1009,18 @@ export interface components {
             revision: number;
             /** Issues */
             issues: components["schemas"]["Issue"][];
+        };
+        /**
+         * Durations
+         * @description Half of the values are below the median, 95 of 100 are below `p95_seconds`.
+         */
+        Durations: {
+            /** Count */
+            count: number;
+            /** Median Seconds */
+            median_seconds: number | null;
+            /** P95 Seconds */
+            p95_seconds: number | null;
         };
         /** Edge */
         Edge: {
@@ -1101,6 +1209,25 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * Now
+         * @description The state at this moment, whatever the period is.
+         */
+        Now: {
+            /** Running */
+            running: number;
+            /** Waiting */
+            waiting: number;
+        };
+        /** Overview */
+        Overview: {
+            now: components["schemas"]["Now"];
+            /** Days */
+            days: components["schemas"]["Day"][];
+            processing: components["schemas"]["Durations"];
+            waiting: components["schemas"]["Durations"];
+            decisions: components["schemas"]["Decisions"];
+        };
         /** Page[ApprovalOut] */
         Page_ApprovalOut_: {
             /** Items */
@@ -1198,6 +1325,17 @@ export interface components {
              * @default
              */
             note: string;
+        };
+        /** Queue */
+        Queue: {
+            /** Due */
+            due: number;
+            /** Oldest Due Seconds */
+            oldest_due_seconds: number | null;
+            /** Delayed */
+            delayed: number;
+            /** Running */
+            running: number;
         };
         /** RecordOut */
         RecordOut: {
@@ -1310,6 +1448,53 @@ export interface components {
             /** From Ai */
             from_ai: boolean;
         };
+        /** StepNumbers */
+        StepNumbers: {
+            /**
+             * Workflow Id
+             * Format: uuid
+             */
+            workflow_id: string;
+            /** Workflow Name */
+            workflow_name: string;
+            /** Node Id */
+            node_id: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Finished */
+            finished: number;
+            /** Failed */
+            failed: number;
+            /** Retried */
+            retried: number;
+            /** Most Common Error */
+            most_common_error: string | null;
+            durations: components["schemas"]["Durations"];
+        };
+        /** Storage */
+        Storage: {
+            /** Documents */
+            documents: number;
+            /** Bytes */
+            bytes: number;
+        };
+        /** SystemStatus */
+        SystemStatus: {
+            /** Version */
+            version: string;
+            /** Database Version */
+            database_version: string;
+            /** Schema Revision */
+            schema_revision: string;
+            /** Workers */
+            workers: components["schemas"]["WorkerOut"][];
+            queue: components["schemas"]["Queue"];
+            storage: components["schemas"]["Storage"];
+            /** Private Webhook Hosts */
+            private_webhook_hosts: string[];
+        };
         /** Template */
         Template: {
             /** Key */
@@ -1399,6 +1584,35 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** WorkerOut */
+        WorkerOut: {
+            /** Id */
+            id: string;
+            /** Version */
+            version: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Is Alive */
+            is_alive: boolean;
+            /** Is Busy */
+            is_busy: boolean;
+            /** Ai Provider */
+            ai_provider: string;
+            /** Ai Model */
+            ai_model: string;
+            /** Ai Available */
+            ai_available: boolean;
+            /** Ai Detail */
+            ai_detail: string;
         };
         /** WorkflowCreate */
         WorkflowCreate: {
@@ -2748,6 +2962,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_overview: {
+        parameters: {
+            query?: {
+                /** @description Length of the period, today included */
+                days?: number;
+                /** @description Where a day begins, for example `Europe/Rome` */
+                time_zone?: string;
+                /** @description Only runs of this workflow */
+                workflow_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_step_numbers: {
+        parameters: {
+            query?: {
+                /** @description Length of the period, today included */
+                days?: number;
+                /** @description Where a day begins, for example `Europe/Rome` */
+                time_zone?: string;
+                /** @description Only runs of this workflow */
+                workflow_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepNumbers"][];
+                };
+            };
+            /** @description Any error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_system_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemStatus"];
                 };
             };
             /** @description Any error */
