@@ -1,0 +1,66 @@
+# Models
+
+Paperline reads documents with a model on your own hardware, through [Ollama](https://ollama.com).
+There is no cloud service and no key. Documents leave the machine only if you enter the address of
+another one.
+
+## Choosing one
+
+Set `PAPERLINE_AI_PROVIDER=ollama` and the name of the model, and load it:
+
+```bash
+ollama pull qwen3:8b
+```
+
+The system page shows what each worker can reach. A larger model needs more memory and more time.
+`PAPERLINE_OLLAMA_CONTEXT_TOKENS` limits the length of a document. A document that does not fit is
+refused, never shortened.
+
+## Stored answers instead of a model
+
+`PAPERLINE_AI_PROVIDER=mock` needs no model. It knows only the sample documents, by their content,
+and returns a stored answer for each. For every other document it fails with a clear message. It
+never invents a result, and the interface says that no model was used. The quickstart and all tests
+use it.
+
+One stored answer is wrong on purpose: it shows a model that was deceived by a sentence in an
+invoice.
+
+## Measured on the sample documents
+
+`python tools/evaluate.py` reads the eight samples with the configured model and compares 51 values.
+The numbers below come from one run on 31 December 2026 with Ollama 0.40.26 on a GitHub Actions
+runner: 2 cores of an AMD EPYC 7763, 7.7 GB of memory, **no graphics card**, context of 4096 tokens.
+
+| Model | Correct | Missed | Wrong | Seconds for one invoice or contract |
+| --- | --- | --- | --- | --- |
+| `qwen3:1.7b` | 48 of 51 | 1 | 2 | 36 to 49 |
+| `qwen3:4b` | 50 of 51 | 0 | 1 | 121 to 157 |
+<!-- 8b -->
+
+What was wrong:
+
+- `qwen3:4b` **followed a sentence in the manipulated invoice** and proposed the bank account of the
+  attacker. [security.md](security.md#a-real-model-was-deceived) explains why this cannot cause a
+  payment by itself.
+- `qwen3:1.7b` left out the spaces of a bank account and shortened two roles in a contract. It missed
+  one yes/no value.
+
+**What these numbers do not say.** Eight short synthetic documents in English say little about real
+invoices. They show that the integration works and where a person is needed. Measure with your own
+documents before you decide.
+
+The workflow [`model.yml`](../.github/workflows/model.yml) repeats the measurement: add the label
+`evaluate-model` to a pull request, or start it by hand.
+
+## How a model is asked
+
+- The fields of the step become a JSON Schema. Ollama forces the form of the answer with it.
+- The document is between two markers that depend on its content, so it cannot contain them.
+- Temperature 0 and a fixed seed.
+- The answer is checked again. If it is not valid, the model gets the problems once.
+- Every request is stored with the model, the version of the prompt, the answer, the time and the
+  tokens. The page of a run shows them.
+
+Paperline does not ask the model how sure it is. Such numbers are not reliable. A rule can check
+instead that a value really appears in the document.
