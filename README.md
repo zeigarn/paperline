@@ -102,8 +102,8 @@ The parts that were interesting to build:
 - **A graph that is unsafe cannot be published.** If the answer of a model could reach a webhook
   without a person, the editor says so and publishing is refused.
   ([Why](docs/adr/0004-a-person-before-every-webhook.md))
-- **A measurement that justifies the caution.** One of the tested models followed the manipulated
-  invoice. ([Result](docs/security.md#a-real-model-was-deceived))
+- **A measurement that justifies the caution.** Two of three tested models followed the
+  manipulated invoice. ([Result](docs/security.md#real-models-were-deceived))
 
 CI starts the built containers, kills all of them in the middle of the work and checks that every run
 still ends correctly. [All tests and measurements](docs/testing.md)

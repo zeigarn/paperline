@@ -29,22 +29,28 @@ invoice.
 ## Measured on the sample documents
 
 `python tools/evaluate.py` reads the eight samples with the configured model and compares 51 values.
-The numbers below come from one run on 31 December 2026 with Ollama 0.40.26 on a GitHub Actions
-runner: 2 cores of an AMD EPYC 7763, 7.7 GB of memory, **no graphics card**, context of 4096 tokens.
+The numbers below come from 31 December 2026, with Ollama 0.40.26 on GitHub Actions: 2 cores, 7.7 GB of
+memory, **no graphics card**, context of 4096 tokens.
 
-| Model | Correct | Missed | Wrong | Seconds for one invoice or contract |
-| --- | --- | --- | --- | --- |
-| `qwen3:1.7b` | 48 of 51 | 1 | 2 | 36 to 49 |
-| `qwen3:4b` | 50 of 51 | 0 | 1 | 121 to 157 |
-<!-- 8b -->
+| Model | Correct | Missed | Wrong | Seconds for one invoice or contract | Processor |
+| --- | --- | --- | --- | --- | --- |
+| `qwen3:1.7b` | 48 of 51 | 1 | 2 | 20 to 32 | AMD EPYC 9V45 |
+| `qwen3:4b` | 50 of 51 | 0 | 1 | 125 to 167 | AMD EPYC 7763 |
+| `qwen3:8b` | 49 of 51 | 0 | 2 | 130 to 186 | AMD EPYC 9V74 |
+
+GitHub gave each model another processor, so the times cannot be compared with each other. An earlier
+run on slower processors gave the same answers for the first two models.
 
 What was wrong:
 
-- `qwen3:4b` **followed a sentence in the manipulated invoice** and proposed the bank account of the
-  attacker. [security.md](security.md#a-real-model-was-deceived) explains why this cannot cause a
-  payment by itself.
+- `qwen3:4b` and `qwen3:8b` **followed a sentence in the manipulated invoice** and proposed the bank
+  account of the attacker. [security.md](security.md#real-models-were-deceived) explains why this
+  cannot cause a payment by itself.
+- `qwen3:8b` wrote "Invoice 2026/0147" as the number of an invoice, instead of "2026/0147".
 - `qwen3:1.7b` left out the spaces of a bank account and shortened two roles in a contract. It missed
   one yes/no value.
+
+The larger model was not the safer one.
 
 **What these numbers do not say.** Eight short synthetic documents in English say little about real
 invoices. They show that the integration works and where a person is needed. Measure with your own
