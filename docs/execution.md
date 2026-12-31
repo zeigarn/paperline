@@ -36,13 +36,12 @@ Conditions are data and not code. There is no expression language and no `eval`.
   "98765.43 is too high" repeats what the model said. Values that a person typed at the start and the
   name of the uploaded file can be sent.
 - A webhook sends values of an approval, or a result that repeats them, but could also run without this
-  approval. One live connection starts a
-  step, so a second way to the webhook would start it after a rejection too.
+  approval. One live connection starts a step, so a second way to the webhook would start it after a
+  rejection too.
+- More than 50 steps or 100 connections.
 
 Text that is written in the workflow itself can be sent on every way that begins with an approval, also
 after "rejected". So a receiver can learn which way a run took.
-
-- More than 50 steps or 100 connections.
 
 ## States of a step
 
