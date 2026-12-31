@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { client, send } from '../../api/client'
+import { Logo } from '../../ui/Logo'
 import { Button, ErrorNote, Field } from '../../ui/kit'
+import { Paper } from './Paper'
 
 export function Login() {
   const queries = useQueryClient()
@@ -20,59 +22,72 @@ export function Login() {
   }, [])
 
   return (
-    <main className="mx-auto grid min-h-dvh max-w-5xl items-center gap-x-16 gap-y-8 px-6 py-10 md:grid-cols-[1.1fr_1fr]">
-      <div>
-        <p className="text-2xl font-bold [font-stretch:118%]">Paperline</p>
-        <h1 className="mt-5 max-w-[16ch] text-[2.6rem] leading-[1.08]">
+    <main className="grid min-h-dvh overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="mx-auto flex w-full max-w-[30rem] flex-col justify-center px-6 py-12">
+        <p className="flex items-center gap-2.5 text-[1.2rem] font-semibold tracking-[-0.02em]">
+          <Logo size={32} />
+          Paperline
+        </p>
+        <h1 className="mt-10 text-[2.5rem] leading-[1.06] sm:text-[2.95rem]">
           Nothing leaves the office unsigned
         </h1>
-        <p className="mt-4 max-w-[46ch] text-ink-soft">
-          Models read your documents and propose values. Rules check them. A person decides, and
-          every step is on record.
+        <p className="mt-4 text-[1.0625rem] text-ink-soft">
+          Models read your documents and propose values. Rules check them. A person decides.
         </p>
+        <form
+          aria-labelledby="sign-in"
+          className="mt-9 space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            login.mutate()
+          }}
+        >
+          <h2 id="sign-in" className="sr-only">
+            Sign in
+          </h2>
+          {login.isError && <ErrorNote error={login.error} />}
+          <Field label="Email">
+            {(props) => (
+              <input
+                {...props}
+                className="input"
+                type="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="Password">
+            {(props) => (
+              <input
+                {...props}
+                className="input"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            )}
+          </Field>
+          <Button
+            type="submit"
+            tone="primary"
+            busy={login.isPending}
+            className="mt-1 min-h-11 w-full"
+          >
+            Sign in
+          </Button>
+          <p className="text-small text-ink-soft">
+            No account yet? An administrator can create one for you.
+          </p>
+        </form>
       </div>
-      <form
-        className="sheet space-y-4 p-6"
-        onSubmit={(event) => {
-          event.preventDefault()
-          login.mutate()
-        }}
-      >
-        <h2>Sign in</h2>
-        {login.isError && <ErrorNote error={login.error} />}
-        <Field label="Email">
-          {(props) => (
-            <input
-              {...props}
-              className="input"
-              type="email"
-              autoComplete="username"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          )}
-        </Field>
-        <Field label="Password">
-          {(props) => (
-            <input
-              {...props}
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          )}
-        </Field>
-        <Button type="submit" tone="primary" busy={login.isPending} className="w-full">
-          Sign in
-        </Button>
-        <p className="text-[0.93rem] text-ink-soft">
-          No account yet? An administrator can create one for you.
-        </p>
-      </form>
+      <div className="grid place-items-center max-lg:hidden">
+        <Paper />
+      </div>
     </main>
   )
 }

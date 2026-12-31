@@ -25,6 +25,16 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
+      name: 'dark',
+      dependencies: ['setup'],
+      testMatch: 'pages.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        colorScheme: 'dark',
+      },
+    },
+    {
       name: 'mobile',
       dependencies: ['setup'],
       testMatch: 'pages.spec.ts',

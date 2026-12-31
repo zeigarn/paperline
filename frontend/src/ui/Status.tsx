@@ -1,61 +1,61 @@
-import {
-  Ban,
-  Check,
-  CircleDashed,
-  CornerDownRight,
-  Hourglass,
-  LoaderCircle,
-  UserRoundPen,
-  X,
-} from 'lucide-react'
+import { ArrowDown, Check, LoaderCircle, Minus, UserRound, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 interface Look {
   label: string
-  icon: LucideIcon
+  icon?: LucideIcon
   color: string
   turning?: boolean
 }
 
-/** One look for each state. The text always says the same as the colour and the icon. */
+const EMPTY = 'border-2 border-rule-strong text-ink-soft'
+const QUIET = 'bg-fill-deep text-ink-soft'
+const DONE = 'bg-stamp text-on-stamp'
+const PROBLEM = 'bg-bad text-sheet'
+
+/** One look for each state. The text next to it always says the same. */
 const LOOKS: Record<string, Look> = {
-  pending: { label: 'Not started', icon: CircleDashed, color: 'text-ink-soft' },
-  queued: { label: 'Waiting for a worker', icon: Hourglass, color: 'text-stamp' },
+  pending: { label: 'Not started', color: EMPTY },
+  queued: { label: 'Waiting for a worker', color: 'border-2 border-stamp' },
   running: { label: 'Running', icon: LoaderCircle, color: 'text-stamp', turning: true },
-  waiting: { label: 'Waiting for approval', icon: UserRoundPen, color: 'text-person' },
-  succeeded: { label: 'Succeeded', icon: Check, color: 'text-good' },
-  failed: { label: 'Failed', icon: X, color: 'text-bad' },
-  skipped: { label: 'Skipped', icon: CornerDownRight, color: 'text-ink-soft' },
-  cancelled: { label: 'Cancelled', icon: Ban, color: 'text-ink-soft' },
-  lease_expired: { label: 'Worker lost', icon: X, color: 'text-bad' },
-  approved: { label: 'Approved', icon: Check, color: 'text-good' },
-  rejected: { label: 'Rejected', icon: X, color: 'text-bad' },
+  waiting: { label: 'Waiting for approval', icon: UserRound, color: 'bg-person text-sheet' },
+  succeeded: { label: 'Succeeded', icon: Check, color: DONE },
+  failed: { label: 'Failed', icon: X, color: PROBLEM },
+  skipped: { label: 'Skipped', icon: ArrowDown, color: QUIET },
+  cancelled: { label: 'Cancelled', icon: Minus, color: QUIET },
+  lease_expired: { label: 'Worker lost', icon: X, color: PROBLEM },
+  approved: { label: 'Approved', icon: Check, color: DONE },
+  rejected: { label: 'Rejected', icon: X, color: PROBLEM },
 }
 
-const UNKNOWN: Look = { label: 'Unknown', icon: CircleDashed, color: 'text-ink-soft' }
+const UNKNOWN: Look = { label: 'Unknown', color: EMPTY }
 
 export const lookOf = (status: string) => LOOKS[status] ?? UNKNOWN
 
-export function StatusIcon({ status, size = 17 }: { status: string; size?: number }) {
+export function StatusIcon({ status, size = 18 }: { status: string; size?: number }) {
   const { icon: Icon, color, turning } = lookOf(status)
   return (
-    <Icon
-      size={size}
-      strokeWidth={2.4}
+    <span
       aria-hidden
-      className={`shrink-0 ${color} ${turning ? 'turning' : ''}`}
-    />
+      style={{ width: size, height: size }}
+      className={`inline-grid shrink-0 place-items-center rounded-full ${color}`}
+    >
+      {Icon && (
+        <Icon
+          size={turning ? size : size * 0.66}
+          strokeWidth={turning ? 2.6 : 3.4}
+          className={turning ? 'turning' : ''}
+        />
+      )}
+    </span>
   )
 }
 
 export function Status({ status, label }: { status: string; label?: string }) {
-  const look = lookOf(status)
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 font-medium whitespace-nowrap ${look.color}`}
-    >
+    <span className="inline-flex items-center gap-2 font-medium whitespace-nowrap">
       <StatusIcon status={status} />
-      {label ?? look.label}
+      {label ?? lookOf(status).label}
     </span>
   )
 }

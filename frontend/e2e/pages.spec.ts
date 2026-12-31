@@ -19,6 +19,13 @@ const PAGES: {
   id?: string
   end?: string
 }[] = [
+  { name: 'the overview', role: 'operator', path: '/' },
+  { name: 'the overview of an approver', role: 'approver', path: '/' },
+  { name: 'the account', role: 'approver', path: '/settings' },
+  { name: 'people', role: 'admin', path: '/settings/people' },
+  { name: 'destinations', role: 'admin', path: '/settings/destinations' },
+  { name: 'the system status', role: 'admin', path: '/settings/system' },
+  { name: 'the activity', role: 'admin', path: '/settings/activity' },
   { name: 'runs', role: 'operator', path: '/runs' },
   { name: 'a failed run', role: 'operator', path: '/runs/', id: '/runs?status=failed' },
   { name: 'a waiting run', role: 'operator', path: '/runs/', id: '/runs?status=waiting' },

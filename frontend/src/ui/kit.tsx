@@ -31,10 +31,13 @@ export function Button({
 /** The head of a page: what it is, one sentence if needed, and what can be done here. */
 export function PageHead({
   title,
+  name = title,
   children,
   actions,
 }: {
   title: string
+  /** For the browser tab, if the title is a sentence. */
+  name?: string
   children?: ReactNode
   actions?: ReactNode
 }) {
@@ -46,17 +49,17 @@ export function PageHead({
   })
   useEffect(() => arrive(), [])
   useEffect(() => {
-    document.title = `${title} | Paperline`
-  }, [title])
+    document.title = `${name} | Paperline`
+  }, [name])
   return (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+    <header className="mb-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
       <div className="min-w-0 max-w-[70ch]">
         <h1 ref={heading} tabIndex={-1} className="outline-none wrap-anywhere">
           {title}
         </h1>
-        {children && <div className="mt-1.5 text-ink-soft">{children}</div>}
+        {children && <div className="mt-2 text-ink-soft">{children}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2 md:pt-1">{actions}</div>}
     </header>
   )
 }
@@ -76,7 +79,7 @@ export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void
   return (
     <div
       role="alert"
-      className="my-3 flex flex-wrap items-center gap-3 rounded-[3px] border border-bad bg-bad-pale px-4 py-3"
+      className="my-3 flex flex-wrap items-center gap-3 rounded-panel bg-bad-pale px-4 py-3"
     >
       <AlertTriangle size={18} className="shrink-0 text-bad" aria-hidden />
       <p className="min-w-0 flex-1">{messageOf(error)}</p>
@@ -88,8 +91,8 @@ export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void
 /** Says why there is nothing here and what to do next. */
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="px-6 py-12 text-center">
-      <p className="font-semibold">{title}</p>
+    <div className="panel px-6 py-14 text-center">
+      <p className="text-[1.0625rem] font-semibold">{title}</p>
       {children && <div className="mx-auto mt-1 max-w-[52ch] text-ink-soft">{children}</div>}
     </div>
   )
@@ -101,6 +104,58 @@ export function Time({ value }: { value: string }) {
       {formatDateTime(value)}
     </time>
   )
+}
+
+/** On a small screen the row can be wider than the page. This moves the chosen part into view. */
+export function useChosenInView<Element extends HTMLElement>(chosen: string) {
+  const row = useRef<Element>(null)
+  useEffect(() => {
+    const part = row.current?.querySelector<HTMLElement>('[aria-pressed=true], [aria-current=page]')
+    if (row.current && part)
+      row.current.scrollLeft = part.offsetLeft - (row.current.clientWidth - part.offsetWidth) / 2
+  }, [chosen])
+  return row
+}
+
+/** One of a few options, for example a filter. */
+export function Choice<Value extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: { value: Value; label: ReactNode }[]
+  value: Value
+  onChange: (value: Value) => void
+}) {
+  const row = useChosenInView<HTMLDivElement>(value)
+  return (
+    <div ref={row} role="group" aria-label={label} className="choice">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={option.value === value}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Says something important about the page or the step. */
+export function Notice({
+  tone,
+  children,
+}: {
+  tone: 'bad' | 'person' | 'plain'
+  children: ReactNode
+}) {
+  const color = { bad: 'bg-bad-pale', person: 'bg-person-pale', plain: 'bg-well' }[tone]
+  return <div className={`max-w-[80ch] rounded-panel px-4.5 py-3.5 ${color}`}>{children}</div>
 }
 
 interface FieldProps {
@@ -121,7 +176,7 @@ export function Field({ label, hint, error, optional, children }: FieldProps) {
   const notes = [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ')
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block font-medium">
+      <label htmlFor={id} className="mb-1.5 block font-medium">
         {label}
         {optional && <span className="font-normal text-ink-soft"> (optional)</span>}
       </label>
@@ -131,12 +186,12 @@ export function Field({ label, hint, error, optional, children }: FieldProps) {
         'aria-describedby': notes || undefined,
       })}
       {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-[0.93rem] text-ink-soft">
+        <p id={`${id}-hint`} className="mt-1.5 text-small text-ink-soft">
           {hint}
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="mt-1 text-[0.93rem] font-medium text-bad">
+        <p id={`${id}-error`} className="mt-1.5 text-small font-medium text-bad">
           {error}
         </p>
       )}
@@ -171,20 +226,22 @@ export function Dialog({
         event.preventDefault()
         onClose()
       }}
-      className={`m-auto w-[calc(100%-2rem)] rounded-md border border-rule-strong bg-sheet p-0 text-ink shadow-[0_18px_50px_-12px_rgb(25_34_46/0.45)] backdrop:bg-ink/45 ${wide ? 'max-w-3xl' : 'max-w-lg'}`}
+      className={`dialog ${wide ? 'max-w-3xl' : 'max-w-lg'}`}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-rule px-5 py-3.5">
-        <h2 id={id}>{title}</h2>
+      <div className="flex items-start justify-between gap-4 px-6 pt-5.5">
+        <h2 id={id} className="text-[1.375rem] wrap-anywhere">
+          {title}
+        </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="-mr-1.5 cursor-pointer rounded p-1.5 text-ink-soft hover:bg-ledger hover:text-ink"
+          className="icon-button -mt-0.5 -mr-1.5 bg-fill"
         >
-          <X size={18} aria-hidden />
+          <X size={17} strokeWidth={2.4} aria-hidden />
         </button>
       </div>
-      <div className="px-5 py-5">{children}</div>
+      <div className="px-6 pt-4 pb-6">{children}</div>
     </dialog>
   )
 }

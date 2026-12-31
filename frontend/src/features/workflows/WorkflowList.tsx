@@ -40,30 +40,33 @@ export function WorkflowList() {
       ) : workflows.isError ? (
         <ErrorNote error={workflows.error} retry={() => void workflows.refetch()} />
       ) : (
-        <div className="sheet">
+        <>
           {workflows.data.length === 0 ? (
             <Empty title={archived ? 'Nothing is archived' : 'There are no workflows yet'}>
               {!archived && canEdit && 'Create one from an example, or start with an empty page.'}
             </Empty>
           ) : (
-            <ul className="divide-y divide-rule">
+            <ul className="border-y border-rule">
               {workflows.data.map((workflow) => (
                 <li
                   key={workflow.id}
-                  className="grid items-center gap-x-8 gap-y-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_13rem_auto]"
+                  className="grid items-center gap-x-8 gap-y-3 border-b border-rule py-5 last:border-0 md:grid-cols-[minmax(0,1fr)_14rem_6rem]"
                 >
                   <div>
-                    <Link to={`/workflows/${workflow.id}`} className="text-[1.07rem] font-semibold">
+                    <Link
+                      to={`/workflows/${workflow.id}`}
+                      className="text-[1.125rem] font-semibold tracking-[-0.01em] text-ink"
+                    >
                       {workflow.name}
                     </Link>
-                    <p className="max-w-[68ch] text-ink-soft">{workflow.description}</p>
-                    <p className="mt-0.5 text-[0.93rem] text-ink-soft">{publication(workflow)}</p>
+                    <p className="mt-0.5 max-w-[68ch]">{workflow.description}</p>
+                    <p className="mt-1 text-small text-ink-soft">{publication(workflow)}</p>
                   </div>
-                  <div className="text-[0.93rem]">
+                  <div>
                     {workflow.last_run ? (
                       <>
                         <Status status={workflow.last_run.status} />
-                        <p className="text-ink-soft">
+                        <p className="mt-0.5 text-small">
                           <Link to={`/runs/${workflow.last_run.id}`}>
                             Last run <Time value={workflow.last_run.created_at} />
                           </Link>
@@ -75,6 +78,7 @@ export function WorkflowList() {
                   </div>
                   {canStart && !archived && (
                     <Button
+                      className="max-md:justify-self-start"
                       disabled={workflow.latest_version === null}
                       title={workflow.latest_version === null ? 'Publish it first' : undefined}
                       aria-label={`Start ${workflow.name}`}
@@ -88,9 +92,9 @@ export function WorkflowList() {
               ))}
             </ul>
           )}
-        </div>
+        </>
       )}
-      <p className="mt-4">
+      <p className="mt-5 -ml-2.5">
         <button
           type="button"
           className="button button-quiet"
@@ -162,22 +166,22 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         </Field>
         <fieldset>
           <legend className="mb-1.5 font-medium">Start from</legend>
-          <div className="divide-y divide-rule rounded border border-rule-strong">
+          <div className="space-y-1.5">
             {options.map((option) => (
               <label
                 key={option.key}
-                className="flex cursor-pointer gap-3 px-3.5 py-2.5 has-checked:bg-stamp-pale"
+                className="flex cursor-pointer gap-3 rounded-panel bg-well px-4 py-3 has-checked:bg-stamp-pale"
               >
                 <input
                   type="radio"
                   name="template"
-                  className="mt-1 accent-stamp"
+                  className="mt-1 size-4 shrink-0"
                   checked={template === option.key}
                   onChange={() => setTemplate(option.key)}
                 />
                 <span>
                   <span className="block font-medium">{option.name}</span>
-                  <span className="block text-[0.93rem] text-ink-soft">{option.description}</span>
+                  <span className="block text-small text-ink-soft">{option.description}</span>
                 </span>
               </label>
             ))}

@@ -10,7 +10,7 @@ test('only values of a model are marked, and only while nobody has decided', asy
     ...asApprover,
     'GET /api/v1/approvals/a1': approval(),
   })
-  const values = await screen.findByRole('region', { name: 'Values' })
+  const values = await screen.findByRole('region', { name: 'Values to decide about' })
   const marked = () => [...container.querySelectorAll('dd mark')].map((item) => item.textContent)
   expect(within(values).getByText('The door is broken')).toBeVisible()
   expect(marked()).toEqual(['repairs'])
@@ -18,7 +18,7 @@ test('only values of a model are marked, and only while nobody has decided', asy
 
   const decided = approval({ status: 'approved', decided_by: person, decided_at: '2026-12-01' })
   const after = open('/approvals/a1', { ...asApprover, 'GET /api/v1/approvals/a1': decided })
-  await screen.findByRole('region', { name: 'Values' })
+  await screen.findByRole('region', { name: 'Values to decide about' })
   expect(after.container.querySelectorAll('mark')).toHaveLength(0)
 })
 

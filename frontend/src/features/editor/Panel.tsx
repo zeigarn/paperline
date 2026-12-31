@@ -10,6 +10,7 @@ import {
   updateStep,
 } from '../../workflow/edit'
 import type { Draft } from '../../workflow/edit'
+import { KindIcon } from '../../workflow/KindIcon'
 import { isTrigger, kindOf, portLabel, portsOf } from '../../workflow/nodeTypes'
 import type { GraphNode } from '../../workflow/nodeTypes'
 import { Button } from '../../ui/kit'
@@ -50,8 +51,6 @@ const placeOf = ({ path }: Issue) =>
 
 export function StepPanel({ graph, node, issues, defaults, change, close }: Props) {
   const heading = useArrival()
-  const kind = kindOf(node.type)
-  const Icon = kind.icon
   const own = issues.filter((issue) => issue.node_ids.includes(node.id))
   const errorAt = (...path: (string | number)[]) => {
     const issue = own.find((item) => item.path.length > 0 && placeOf(item) === path.join('.'))
@@ -61,13 +60,13 @@ export function StepPanel({ graph, node, issues, defaults, change, close }: Prop
 
   return (
     <section aria-label={`Settings of ${node.name}`}>
-      <div className="flex items-start gap-2.5 border-b border-rule px-5 py-3.5">
-        <Icon size={19} className="mt-0.5 shrink-0" aria-hidden />
+      <div className="flex items-start gap-3 px-5 pt-4 pb-1">
+        <KindIcon type={node.type} size={38} />
         <div className="min-w-0 flex-1">
           <h2 ref={heading} tabIndex={-1} className="outline-none wrap-anywhere">
             {node.name}
           </h2>
-          <p className="text-[0.93rem] text-ink-soft">{kind.description}</p>
+          <p className="text-small text-ink-soft">{kindOf(node.type).description}</p>
         </div>
         <IconButton label="Close the settings" onClick={close}>
           <X size={18} aria-hidden />
@@ -193,7 +192,7 @@ function Limits({
   )
   return (
     <details>
-      <summary className="cursor-pointer font-semibold">Time limit and attempts</summary>
+      <summary className="font-semibold">Time limit and attempts</summary>
       <div className="mt-3 space-y-4">
         {number('timeout_seconds', 'Seconds for one attempt', defaults.timeout_seconds, 600)}
         {number('max_attempts', 'Attempts', defaults.max_attempts, 10)}

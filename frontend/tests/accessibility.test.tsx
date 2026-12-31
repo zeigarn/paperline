@@ -3,10 +3,50 @@ import axe from 'axe-core'
 import { expect, test } from 'vitest'
 import { open, problem, signedIn } from './app'
 import type { Routes } from './app'
-import { approval, run, step, version, workflow } from './data'
+import {
+  approval,
+  auditEvent,
+  destination,
+  overview,
+  run,
+  step,
+  stepNumbers,
+  system,
+  user,
+  version,
+  workflow,
+} from './data'
+
+const admin = { 'GET /api/v1/auth/me': signedIn('administrator') }
 
 const pages: [string, string, Routes, RegExp | string][] = [
   ['login', '/', { 'GET /api/v1/auth/me': problem(401, 'Sign in first.') }, 'Sign in'],
+  [
+    'overview',
+    '/',
+    {
+      'GET /api/v1/metrics/overview': overview(),
+      'GET /api/v1/metrics/steps': [stepNumbers],
+      'GET /api/v1/workflows': [workflow],
+      'GET /api/v1/runs': { items: [run()], next_cursor: null },
+    },
+    'Runs per day',
+  ],
+  ['account', '/settings', admin, 'Password'],
+  ['people', '/settings/people', { ...admin, 'GET /api/v1/users': [user()] }, 'People'],
+  [
+    'destinations',
+    '/settings/destinations',
+    { ...admin, 'GET /api/v1/destinations': [destination] },
+    'Webhook destinations',
+  ],
+  ['system', '/settings/system', { ...admin, 'GET /api/v1/system/status': system() }, 'Workers'],
+  [
+    'activity',
+    '/settings/activity',
+    { ...admin, 'GET /api/v1/audit-events': { items: [auditEvent({})], next_cursor: null } },
+    /December 2026/,
+  ],
   ['runs', '/runs', { 'GET /api/v1/runs': { items: [run()], next_cursor: null } }, 'Runs'],
   [
     'run',
