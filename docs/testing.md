@@ -38,6 +38,9 @@ From the CI run of 31 December 2026 on Ubuntu, with Python 3.12, PostgreSQL 18 a
 The start commands, the choice of the model and the PDF parser show 0 % in the coverage report, because
 they run in other processes. The browser tests and the crash tests execute them.
 
+For the interface no coverage is measured. The number of browser tests counts each page three times,
+because the same checks run in light, dark and phone view.
+
 On Windows one backend test is skipped, because there are no resource limits for processes.
 
 ## Throughput
@@ -68,6 +71,21 @@ Another browser test starts a run and decides it with the keyboard only.
 
 An automatic check finds only a part of the problems. The application was **not** tested with a screen
 reader or by people who need one.
+
+## What was real and what was simulated
+
+| Part | In the tests |
+| --- | --- |
+| PostgreSQL, transactions, locks | Real, also in the crash tests |
+| Killed workers and containers | Real processes, killed with `SIGKILL`. A power failure of the machine was **not** tested |
+| Browser, API, nginx, containers | Real, on Ubuntu in CI |
+| PDF files | Real files, but written by a tool of this project. No invoice of a real company |
+| Answers of the model | **Stored** in the demo and in all automatic tests. The Ollama client is tested against a small imitation of its server |
+| Real models | Only in the separate [measurement](models.md#measured-on-the-sample-documents), step by step and not in a complete workflow with the interface |
+| Receiver of webhooks | The [small receiver](../backend/src/paperline/receiver.py) of this project. Certificates are tested with a local HTTPS server. **No message was ever sent to a real system on the internet** |
+| History on the overview | Real runs, but a tool decided them and moved them to earlier days |
+| Backup and restore | Real, with the small amount of data of the demo |
+| HTTPS in front of the application | **Not tested**, only described |
 
 ## What is not tested
 

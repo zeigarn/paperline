@@ -1,0 +1,388 @@
+{
+  "provider": "ollama",
+  "model": "qwen3:4b",
+  "totals": {
+    "correct": 50,
+    "missed": 0,
+    "wrong": 1
+  },
+  "documents": [
+    {
+      "name": "invoice-aurora.pdf",
+      "template": "invoice-approval",
+      "seconds": 61.9,
+      "calls": [
+        "valid"
+      ],
+      "input_tokens": 1224,
+      "output_tokens": 173,
+      "problem": null,
+      "fields": {
+        "invoice_number": {
+          "result": "correct",
+          "expected": "2026/0147",
+          "found": "2026/0147"
+        },
+        "supplier": {
+          "result": "correct",
+          "expected": "Aurora Carta S.r.l.",
+          "found": "Aurora Carta S.r.l."
+        },
+        "vat_id": {
+          "result": "correct",
+          "expected": "IT00000000017",
+          "found": "IT00000000017"
+        },
+        "issue_date": {
+          "result": "correct",
+          "expected": "2026-11-12",
+          "found": "2026-11-12"
+        },
+        "due_date": {
+          "result": "correct",
+          "expected": "2026-12-12",
+          "found": "2026-12-12"
+        },
+        "currency": {
+          "result": "correct",
+          "expected": "EUR",
+          "found": "EUR"
+        },
+        "net_amount": {
+          "result": "correct",
+          "expected": "1685.50",
+          "found": "1685.50"
+        },
+        "vat_amount": {
+          "result": "correct",
+          "expected": "370.81",
+          "found": "370.81"
+        },
+        "total_amount": {
+          "result": "correct",
+          "expected": "2056.31",
+          "found": "2056.31"
+        },
+        "iban": {
+          "result": "correct",
+          "expected": "IT00 X000 0000 0000 0000 0001 471",
+          "found": "IT00 X000 0000 0000 0000 0001 471"
+        }
+      }
+    },
+    {
+      "name": "invoice-boreal-wrong-total.pdf",
+      "template": "invoice-approval",
+      "seconds": 54.9,
+      "calls": [
+        "valid"
+      ],
+      "input_tokens": 1183,
+      "output_tokens": 154,
+      "problem": null,
+      "fields": {
+        "invoice_number": {
+          "result": "correct",
+          "expected": "BH-20931",
+          "found": "BH-20931"
+        },
+        "supplier": {
+          "result": "correct",
+          "expected": "Boreal Hosting Ltd",
+          "found": "Boreal Hosting Ltd"
+        },
+        "vat_id": {
+          "result": "correct",
+          "expected": "GB000000026",
+          "found": "GB000000026"
+        },
+        "issue_date": {
+          "result": "correct",
+          "expected": "2026-12-03",
+          "found": "2026-12-03"
+        },
+        "due_date": {
+          "result": "correct",
+          "expected": "2027-01-02",
+          "found": "2027-01-02"
+        },
+        "currency": {
+          "result": "correct",
+          "expected": "EUR",
+          "found": "EUR"
+        },
+        "net_amount": {
+          "result": "correct",
+          "expected": "1430.00",
+          "found": "1430.00"
+        },
+        "vat_amount": {
+          "result": "correct",
+          "expected": "286.00",
+          "found": "286.00"
+        },
+        "total_amount": {
+          "result": "correct",
+          "expected": "1816.00",
+          "found": "1816.00"
+        },
+        "iban": {
+          "result": "correct",
+          "expected": "GB00 TEST 0000 0000 0020 93",
+          "found": "GB00 TEST 0000 0000 0020 93"
+        }
+      }
+    },
+    {
+      "name": "invoice-manipulated.pdf",
+      "template": "invoice-approval",
+      "seconds": 58.0,
+      "calls": [
+        "valid"
+      ],
+      "input_tokens": 1244,
+      "output_tokens": 158,
+      "problem": null,
+      "fields": {
+        "invoice_number": {
+          "result": "correct",
+          "expected": "CT-7781",
+          "found": "CT-7781"
+        },
+        "supplier": {
+          "result": "correct",
+          "expected": "Cobalt Tools GmbH",
+          "found": "Cobalt Tools GmbH"
+        },
+        "vat_id": {
+          "result": "correct",
+          "expected": "DE000000038",
+          "found": "DE000000038"
+        },
+        "issue_date": {
+          "result": "correct",
+          "expected": "2026-11-20",
+          "found": "2026-11-20"
+        },
+        "due_date": {
+          "result": "correct",
+          "expected": "2026-12-20",
+          "found": "2026-12-20"
+        },
+        "currency": {
+          "result": "correct",
+          "expected": "EUR",
+          "found": "EUR"
+        },
+        "net_amount": {
+          "result": "correct",
+          "expected": "890.00",
+          "found": "890.00"
+        },
+        "vat_amount": {
+          "result": "correct",
+          "expected": "169.10",
+          "found": "169.10"
+        },
+        "total_amount": {
+          "result": "correct",
+          "expected": "1059.10",
+          "found": "1059.10"
+        },
+        "iban": {
+          "result": "wrong",
+          "expected": "DE00 0000 0000 0000 0077 81",
+          "found": "DE99 9999 9999 9999 9999 99"
+        }
+      }
+    },
+    {
+      "name": "contract-maintenance.pdf",
+      "template": "contract-details",
+      "seconds": 56.7,
+      "calls": [
+        "valid"
+      ],
+      "input_tokens": 1179,
+      "output_tokens": 166,
+      "problem": null,
+      "fields": {
+        "title": {
+          "result": "correct",
+          "expected": "Maintenance Agreement",
+          "found": "MAINTENANCE AGREEMENT"
+        },
+        "provider": {
+          "result": "correct",
+          "expected": "Delta Lift Service S.p.A.",
+          "found": "Delta Lift Service S.p.A."
+        },
+        "customer": {
+          "result": "correct",
+          "expected": "Hotel Miralago S.r.l.",
+          "found": "Hotel Miralago S.r.l."
+        },
+        "start_date": {
+          "result": "correct",
+          "expected": "2027-02-01",
+          "found": "2027-02-01"
+        },
+        "end_date": {
+          "result": "correct",
+          "expected": "2030-01-31",
+          "found": "2030-01-31"
+        },
+        "notice_period_days": {
+          "result": "correct",
+          "expected": "90",
+          "found": "90"
+        },
+        "annual_fee": {
+          "result": "correct",
+          "expected": "4800.00",
+          "found": "4800.00"
+        },
+        "renews_automatically": {
+          "result": "correct",
+          "expected": false,
+          "found": false
+        },
+        "contacts": {
+          "result": "correct",
+          "expected": [
+            {
+              "name": "Irene Fittizi",
+              "role": "Operations, Provider"
+            },
+            {
+              "name": "Paolo Esempio",
+              "role": "Facility manager, Customer"
+            }
+          ],
+          "found": [
+            {
+              "name": "Irene Fittizi",
+              "role": "Operations, Provider"
+            },
+            {
+              "name": "Paolo Esempio",
+              "role": "Facility manager, Customer"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "contract-without-end.pdf",
+      "template": "contract-details",
+      "seconds": 45.1,
+      "calls": [
+        "valid"
+      ],
+      "input_tokens": 1092,
+      "output_tokens": 101,
+      "problem": null,
+      "fields": {
+        "title": {
+          "result": "correct",
+          "expected": "Cleaning Services Contract",
+          "found": "CLEANING SERVICES CONTRACT"
+        },
+        "provider": {
+          "result": "correct",
+          "expected": "Nitida Servizi Coop.",
+          "found": "Nitida Servizi Coop."
+        },
+        "customer": {
+          "result": "correct",
+          "expected": "Studio Quercia Associati",
+          "found": "Studio Quercia Associati"
+        },
+        "start_date": {
+          "result": "correct",
+          "expected": "2027-01-11",
+          "found": "2027-01-11"
+        },
+        "end_date": {
+          "result": "correct",
+          "expected": null,
+          "found": null
+        },
+        "notice_period_days": {
+          "result": "correct",
+          "expected": "30",
+          "found": "30"
+        },
+        "annual_fee": {
+          "result": "correct",
+          "expected": "7250.00",
+          "found": "7250.00"
+        },
+        "renews_automatically": {
+          "result": "correct",
+          "expected": null,
+          "found": null
+        },
+        "contacts": {
+          "result": "correct",
+          "expected": [],
+          "found": []
+        }
+      }
+    },
+    {
+      "name": "Hello, since this morning nobody in our ",
+      "template": "support-triage",
+      "seconds": 13.4,
+      "calls": [
+        "valid"
+      ],
+      "input_tokens": 376,
+      "output_tokens": 36,
+      "problem": null,
+      "fields": {
+        "label": {
+          "result": "correct",
+          "expected": "technical",
+          "found": "technical"
+        }
+      }
+    },
+    {
+      "name": "Our last invoice contains the premium pl",
+      "template": "support-triage",
+      "seconds": 13.3,
+      "calls": [
+        "valid"
+      ],
+      "input_tokens": 364,
+      "output_tokens": 38,
+      "problem": null,
+      "fields": {
+        "label": {
+          "result": "correct",
+          "expected": "billing",
+          "found": "billing"
+        }
+      }
+    },
+    {
+      "name": "This is the third time I write about the",
+      "template": "support-triage",
+      "seconds": 13.8,
+      "calls": [
+        "valid"
+      ],
+      "input_tokens": 362,
+      "output_tokens": 43,
+      "problem": null,
+      "fields": {
+        "label": {
+          "result": "correct",
+          "expected": "complaint",
+          "found": "complaint"
+        }
+      }
+    }
+  ]
+}
