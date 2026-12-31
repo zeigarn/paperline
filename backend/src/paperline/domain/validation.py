@@ -1,9 +1,10 @@
 """Decides if a graph can be published. Every problem is reported at once, not only the first."""
 
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ValidationError
 from pydantic_core import ErrorDetails
@@ -42,7 +43,8 @@ def _warning(code: str, message: str, *nodes: str) -> Issue:
     return Issue(code=code, severity="warning", message=message, node_ids=list(nodes))
 
 
-def validate_graph(graph: Graph) -> list[Issue]:
+def validate_graph(graph: Graph, destinations: Collection[UUID] | None = None) -> list[Issue]:
+    """`destinations` are the active webhook destinations, or None to skip this check."""
     issues: list[Issue] = []
     names = {node.id: node.name for node in graph.nodes}
     checked: dict[str, Checked] = {}
@@ -61,6 +63,7 @@ def validate_graph(graph: Graph) -> list[Issue]:
             issues += result
 
     issues += _edges(graph, checked, names)
+    issues += _destinations(checked, names, destinations)
     issues += _trigger(graph)
 
     topology = Topology(names, graph.edges)
@@ -141,6 +144,22 @@ def _edges(graph: Graph, checked: dict[str, Checked], names: dict[str, str]) -> 
                 "UNKNOWN_PORT",
                 f"“{names[edge.source]}” has no output “{edge.port}”.",
                 edge.source,
+            )
+
+
+def _destinations(
+    checked: dict[str, Checked], names: dict[str, str], active: Collection[UUID] | None
+) -> Iterator[Issue]:
+    for node_id, item in checked.items():
+        config = item.config
+        if active is None or not isinstance(config, SendWebhook):
+            continue
+        if config.destination_id not in active:
+            yield _error(
+                "UNKNOWN_DESTINATION",
+                f"“{names[node_id]}”: This destination does not exist or is not active.",
+                node_id,
+                path=["destination_id"],
             )
 
 

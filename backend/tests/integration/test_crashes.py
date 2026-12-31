@@ -1,16 +1,20 @@
 """Workers are real processes here, and they are killed without a chance to clean up."""
 
+import os
 import subprocess
 import sys
 import time
+from typing import Any
 from uuid import UUID
 
 import pytest
 from sqlalchemy import func, select, update
 
+from paperline.nodes.webhook import WebhookSender
 from paperline.persistence.database import SessionFactory
-from paperline.persistence.models import NodeAttempt, NodeRun, Record
-from tests.conftest import BACKEND
+from paperline.persistence.models import NodeAttempt, NodeRun, Record, WebhookDestination
+from paperline.receiver import Receiver
+from tests.conftest import BACKEND, WEBHOOK_SECRET
 from tests.engine_support import (
     FAST,
     add_user,
@@ -21,24 +25,25 @@ from tests.engine_support import (
     start,
     work,
 )
-from tests.graphs import MANUAL, graph, record
+from tests.graphs import MANUAL, graph, record, ref
 
 pytestmark = pytest.mark.integration
 
 
-def crash_worker(url: str, moment: str) -> subprocess.Popen[str]:
+def crash_worker(url: str, moment: str, **variables: str) -> subprocess.Popen[str]:
     return subprocess.Popen(
         [sys.executable, "-m", "tests.crash_worker", url, moment],
         cwd=BACKEND,
+        env=os.environ | variables,
         stdout=subprocess.PIPE,
         text=True,
     )
 
 
-def wait_and_recover(factory: SessionFactory) -> None:
+def wait_and_recover(factory: SessionFactory, **handlers: Any) -> None:
     """A healthy worker, started later, as `docker compose` would do it."""
     time.sleep(FAST.lease_seconds + 0.2)
-    worker = make_worker(factory)
+    worker = make_worker(factory, **handlers)
     work(worker)
     with factory.begin() as session:  # do not wait for the retry delay
         session.execute(
@@ -95,3 +100,38 @@ def test_a_killed_worker_loses_nothing_and_repeats_nothing_that_was_stored(
     assert outcomes(session_factory, run_id) == expected
     with session_factory() as session:
         assert session.scalar(select(func.count()).select_from(Record)) == 2
+
+
+def test_a_worker_that_dies_while_sending_repeats_the_message_with_the_same_id(
+    database_url: str, session_factory: SessionFactory, receiver: Receiver
+) -> None:
+    """The one case that no sender can prevent: the message arrived, but the answer was lost."""
+    user = add_user(session_factory)
+    address = f"127.0.0.1:{receiver.server_port}"
+    with session_factory.begin() as session:
+        target = WebhookDestination(
+            name="Slow", url=f"http://{address}/?wait=1", secret_name="WEBHOOK_SECRET_T",
+            created_by=user,
+        )  # fmt: skip
+        session.add(target)
+        session.flush()
+        config = {"destination_id": str(target.id), "data": {"amount": ref("start.amount")}}
+    value = graph({"start": MANUAL, "send": ("webhook.send", config)}, "start.out > send")
+    run_id = start(session_factory, publish(session_factory, value, user), user, amount="12.50")
+
+    process = crash_worker(database_url, "never", RECEIVER=address, WEBHOOK_SECRET_T=WEBHOOK_SECRET)
+    limit = time.monotonic() + 20
+    while not receiver.messages and time.monotonic() < limit:
+        time.sleep(0.02)
+    process.kill()
+    process.wait(30)
+    process.stdout.close()  # type: ignore[union-attr]
+
+    sender = WebhookSender((address,), {"WEBHOOK_SECRET_T": WEBHOOK_SECRET})
+    wait_and_recover(session_factory, webhook__send=sender)
+
+    assert run_of(session_factory, run_id).status == "succeeded"
+    # Two requests, but one message: the receiver acts once.
+    [message] = receiver.messages.values()
+    assert (message.requests, message.data) == (2, {"amount": "12.50"})
+    assert message.id == str(nodes_of(session_factory, run_id)["send"].id)

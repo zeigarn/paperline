@@ -1,5 +1,6 @@
 """The worker process: claim a node, execute it without an open transaction, store the result."""
 
+import json
 import logging
 import os
 import random
@@ -13,17 +14,18 @@ from typing import cast
 from uuid import uuid4
 
 from pydantic import JsonValue
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError
 
 from paperline.domain.graph import Graph
-from paperline.domain.node_types import NODE_TYPES
+from paperline.domain.node_types import NODE_TYPES, SendWebhook
 from paperline.domain.retry import Failure
 from paperline.engine.queue import Claim, claim_next, finish, recover_lost, renew
 from paperline.engine.results import (
     AiCallLog,
     Completed,
+    Destination,
     Document,
     Handlers,
     NodeContext,
@@ -33,7 +35,16 @@ from paperline.engine.results import (
     storable,
 )
 from paperline.persistence.database import SessionFactory
-from paperline.persistence.models import NodeRun, Run, StoredDocument, WorkerSeen, WorkflowVersion
+from paperline.persistence.models import (
+    ApprovalRequest,
+    NodeRun,
+    Run,
+    StoredDocument,
+    WebhookDestination,
+    WorkerSeen,
+    Workflow,
+    WorkflowVersion,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -113,12 +124,24 @@ def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> No
         rows = session.query(NodeRun.node_id, NodeRun.output).filter(NodeRun.run_id == run.id)
         outputs = {node_id: output for node_id, output in rows}
         stored = session.get(StoredDocument, run.document_id) if run.document_id else None
+        workflow = session.get_one(Workflow, run.workflow_id)
+        config = NODE_TYPES[claim.node_type].config.model_validate(node.config)
+        destination = None
+        if isinstance(config, SendWebhook):
+            found = session.get(WebhookDestination, config.destination_id)
+            if found is not None and found.is_active:
+                destination = Destination(found.name, found.url, found.secret_name)
+        decided = session.execute(
+            select(NodeRun.node_id, ApprovalRequest.payload)
+            .join(ApprovalRequest, ApprovalRequest.node_run_id == NodeRun.id)
+            .where(NodeRun.run_id == run.id, ApprovalRequest.status == "approved")
+        ).all()
     return NodeContext(
         run_id=claim.run_id,
         node_run_id=claim.node_run_id,
         node_id=claim.node_id,
         attempt=claim.attempt,
-        config=NODE_TYPES[claim.node_type].config.model_validate(node.config),
+        config=config,
         outputs=outputs,  # type: ignore[arg-type]
         timeout_seconds=claim.timeout_seconds,
         document=Document(
@@ -129,6 +152,13 @@ def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> No
         )
         if stored
         else None,
+        workflow_name=workflow.name,
+        step_name=node.name,
+        destination=destination,
+        approved={
+            node_id: {field["key"]: field["value"] for field in json.loads(payload)["fields"]}
+            for node_id, payload in decided
+        },
     )
 
 

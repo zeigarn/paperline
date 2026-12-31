@@ -4,7 +4,9 @@ The engine tests need real commits and several connections, so they cannot run i
 transaction that is rolled back. Copying a small template takes a few milliseconds.
 """
 
+import base64
 import os
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from uuid import uuid4
@@ -16,8 +18,10 @@ from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.pool import NullPool
 
 from paperline.persistence.database import SessionFactory, make_engine, make_session_factory
+from paperline.receiver import Receiver
 
 BACKEND = Path(__file__).parent.parent
+WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"a key that is only for tests").decode()
 
 # The settings of the developer must not change what the tests see.
 for _name in [name for name in os.environ if name.startswith("PAPERLINE_")]:
@@ -89,3 +93,12 @@ def db_engine(database_url: str) -> Iterator[Engine]:
 @pytest.fixture
 def session_factory(db_engine: Engine) -> SessionFactory:
     return make_session_factory(db_engine)
+
+
+@pytest.fixture
+def receiver() -> Iterator[Receiver]:
+    """A small system that checks signatures and recognises repeated messages."""
+    with Receiver(("127.0.0.1", 0), WEBHOOK_SECRET) as server:
+        threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
+        yield server
+        server.shutdown()

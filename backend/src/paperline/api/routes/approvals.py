@@ -6,15 +6,16 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import BaseModel, StringConstraints, model_validator
 from sqlalchemy import select
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import Session, aliased
 
 from paperline.api.deps import Db, allow
 from paperline.api.errors import not_found
+from paperline.api.routes.destinations import origin_of
 from paperline.api.routes.documents import DocumentOut, document_out
 from paperline.api.routes.runs import WorkflowRef, refused
 from paperline.api.schemas import Body, Cursor, Limit, LongText, Page, PersonOut, page
-from paperline.domain.graph import Graph
-from paperline.domain.node_types import Approval
+from paperline.domain.graph import Graph, Topology
+from paperline.domain.node_types import Approval, SaveRecord, SendWebhook
 from paperline.domain.planner import NodeStatus
 from paperline.engine.runs import Refused, decide_approval
 from paperline.persistence.audit import audit
@@ -24,6 +25,7 @@ from paperline.persistence.models import (
     Run,
     StoredDocument,
     User,
+    WebhookDestination,
     Workflow,
     WorkflowVersion,
 )
@@ -54,7 +56,16 @@ class ShownValue(BaseModel):
     from_ai: bool
 
 
+class Consequence(BaseModel):
+    step: str
+    kind: Literal["record", "webhook"]
+    # The collection, or the name and the host of the destination.
+    target: str
+
+
 class ApprovalDetail(ApprovalOut):
+    # What the workflow can do after "approved", so that nobody approves without knowing it.
+    consequences: list[Consequence]
     instructions: str
     comment: str
     fields: list[ShownValue]
@@ -142,12 +153,33 @@ def _fields_from_ai(graph: Graph, node_id: str) -> set[str]:
     }
 
 
+def _consequences(db: Session, graph: Graph, node_id: str) -> list[Consequence]:
+    topology = Topology((node.id for node in graph.nodes), graph.edges)
+    first = {edge.target for edge in topology.outgoing[node_id] if edge.port == "approved"}
+    after = first | topology.reachable_from(first)
+    result = []
+    for node in graph.nodes:
+        if node.id not in after:
+            continue
+        if node.type == "record.save":
+            config = SaveRecord.model_validate(node.config)
+            result.append(Consequence(step=node.name, kind="record", target=config.collection))
+        elif node.type == "webhook.send":
+            destination = db.get(
+                WebhookDestination, SendWebhook.model_validate(node.config).destination_id
+            )
+            target = f"{destination.name}, {origin_of(destination.url)}" if destination else ""
+            result.append(Consequence(step=node.name, kind="webhook", target=target))
+    return result
+
+
 def _detail(db: Db, approval_id: UUID, user: User) -> ApprovalDetail:
     row = db.execute(_query().where(ApprovalRequest.id == approval_id)).one_or_none()
     if row is None:
         raise not_found("This request")
     approval, node_id, run, _, version, *_ = row
-    from_ai = _fields_from_ai(Graph.model_validate(version.graph), node_id)
+    graph = Graph.model_validate(version.graph)
+    from_ai = _fields_from_ai(graph, node_id)
     document = db.get(StoredDocument, run.document_id) if run.document_id else None
     read = db.scalar(
         select(NodeRun.output).where(
@@ -164,6 +196,7 @@ def _detail(db: Db, approval_id: UUID, user: User) -> ApprovalDetail:
             ShownValue(**field, from_ai=field["key"] in from_ai)
             for field in json.loads(approval.payload)["fields"]
         ],
+        consequences=_consequences(db, graph, node_id),
         payload_hash=approval.payload_hash.hex(),
         document=document_out(document) if document else None,
         document_text=str(read["text"]) if read else None,

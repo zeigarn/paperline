@@ -20,6 +20,7 @@ test-results/
 # Local configuration and data
 .env
 !.env.example
+webhook-secrets.env
 /var/
 
 # Editors

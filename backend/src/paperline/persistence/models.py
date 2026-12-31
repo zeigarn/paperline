@@ -2,6 +2,7 @@
 
 from paperline.persistence.audit import AuditEvent
 from paperline.persistence.base import Base
+from paperline.persistence.destinations import WebhookDestination
 from paperline.persistence.documents import AiCall, StoredDocument
 from paperline.persistence.execution import (
     ApprovalRequest,
@@ -30,6 +31,7 @@ __all__ = [
     "User",
     "UserRole",
     "UserSession",
+    "WebhookDestination",
     "WorkerSeen",
     "Workflow",
     "WorkflowVersion",

@@ -50,6 +50,10 @@ ACCESS = {
     "POST /approvals/{approval_id}/decision": APPROVER,
     "GET /records": EDITORS,
     "GET /records/collections": EDITORS,
+    "GET /destinations": EDITORS,
+    "POST /destinations": ADMIN,
+    "PATCH /destinations/{destination_id}": ADMIN,
+    "POST /destinations/{destination_id}/test": ADMIN,
     "GET /audit-events": ADMIN,
 }
 PREFIX = "/api/v1"

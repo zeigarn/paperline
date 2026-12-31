@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from paperline.engine.results import Completed, NodeContext
 from paperline.engine.worker import Worker
+from paperline.nodes.webhook import WebhookSender
 from paperline.persistence.database import make_engine, make_session_factory
 from tests.engine_support import FAST, HANDLERS, save
 
@@ -34,7 +35,10 @@ def main() -> None:
             event.listen(Session, moment, die)
         return result
 
-    worker = Worker(factory, HANDLERS | {"record.save": handler}, FAST)
+    handlers = HANDLERS | {"record.save": handler}
+    if receiver := os.environ.get("RECEIVER"):
+        handlers["webhook.send"] = WebhookSender((receiver,))
+    worker = Worker(factory, handlers, FAST)
     while worker.run_once():
         pass
 

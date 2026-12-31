@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Save, Send } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError, client, fieldErrors, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { useApproval } from '../../api/queries'
+import { humanise } from '../../format'
 import { Status } from '../../ui/Status'
 import { Marked, Values } from '../../ui/Value'
 import { Button, ErrorNote, Field, Loading, PageHead, Time } from '../../ui/kit'
@@ -61,6 +63,9 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
               proposed={(key) => proposed.has(key)}
             />
           </div>
+          {open && approval.consequences.length > 0 && (
+            <Consequences items={approval.consequences} />
+          )}
           {open && approval.can_decide && <Decide approval={approval} reload={reload} />}
           {open && !approval.can_decide && (
             <p className="border-t border-rule bg-person-pale px-5 py-4">
@@ -71,6 +76,31 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
         </section>
       </div>
     </>
+  )
+}
+
+/** Nobody should approve without knowing what happens with the values afterwards. */
+function Consequences({ items }: { items: Approval['consequences'] }) {
+  return (
+    <div className="border-t border-rule px-5 py-4">
+      <h3>After the approval</h3>
+      <ul className="mt-1 space-y-1">
+        {items.map((item) => (
+          <li key={item.step} className="flex gap-2.5">
+            {item.kind === 'webhook' ? (
+              <Send size={17} className="mt-0.5 shrink-0 text-ink-soft" aria-hidden />
+            ) : (
+              <Save size={17} className="mt-0.5 shrink-0 text-ink-soft" aria-hidden />
+            )}
+            <span className="min-w-0 wrap-anywhere">
+              {item.kind === 'webhook'
+                ? `“${item.step}” sends values to ${item.target}`
+                : `“${item.step}” saves values in ${humanise(item.target)}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 

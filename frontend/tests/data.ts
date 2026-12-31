@@ -123,6 +123,7 @@ export const approval = (
     { key: 'topic', label: 'Proposed topic', value: 'repairs', from_ai: true },
     { key: 'reason', label: 'Reason', value: null, from_ai: true },
   ],
+  consequences: [{ step: 'Tell accounting', kind: 'webhook', target: 'Books, https://a.test' }],
   payload_hash: 'f'.repeat(64),
   document: null,
   document_text: null,
