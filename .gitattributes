@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.pdf binary
 *.png binary
+*.webp binary
 *.webm binary
 *.woff2 binary
 backend/uv.lock linguist-generated=true

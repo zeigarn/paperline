@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="PAPERLINE_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="PAPERLINE_")
 
     database_url: SecretStr
     storage_dir: Path = Path("var/documents")
