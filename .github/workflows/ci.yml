@@ -117,8 +117,8 @@ jobs:
         working-directory: frontend
       - run: npm run e2e -- --project=desktop --project=dark --project=mobile --project=firefox
         working-directory: frontend
-      # Alone, because this browser stops drawing on a busy machine without a screen, and Playwright
-      # waits for the next picture before it clicks.
+      # Alone: beside the others, two tests waited for a button until their time was over. Playwright
+      # clicks only after the browser has drawn, and on a busy machine this one probably does not.
       - run: npm run e2e -- --project=webkit --workers=1
         working-directory: frontend
       - name: Work continues after everything was stopped

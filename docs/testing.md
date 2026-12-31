@@ -29,23 +29,34 @@ vulnerabilities in the dependencies.
 
 ## Results
 
-From the CI run of 31 December 2026 on Ubuntu, with Python 3.12, PostgreSQL 18 and Chromium:
+From the CI run of 31 December 2026 on Ubuntu, for version 1.0.1, with Python 3.12 and
+PostgreSQL 18:
 
 | Tests | Result |
 | --- | --- |
-| Backend | 405 passed. Coverage with branches: 92 % |
-| Interface | 82 passed |
-| Browser, with three workers | 59 passed |
+| Backend | 472 passed, none skipped. Coverage with branches: 91 % |
+| Interface | 98 passed |
+| Browsers, with three workers | Chromium and Firefox: 85 passed. WebKit: 27 passed. Both numbers contain 3 sign-ins |
 | Restart | 2 requests for the interrupted webhook, 1 message, nothing lost |
 | Backup | Everything back after deleting all data |
 
 The start commands, the choice of the model and the PDF parser show 0 % in the coverage report, because
 they run in other processes. The browser tests and the crash tests execute them.
 
-For the interface no coverage is measured. The number of browser tests counts each page three times,
-because the same checks run in light, dark and phone view.
+For the interface no coverage is measured. The number of browser tests counts each page five times,
+because the same checks run in light, dark and phone view, in Firefox and in WebKit.
 
-On Windows one backend test is skipped, because there are no resource limits for processes.
+WebKit runs alone and with one test at a time. Beside the other browsers on the small machine of CI,
+two of its tests waited for a button until their time was over, probably because it did not draw any more. Alone, all of its tests passed
+five times in a row.
+
+The first tests of the editor used to fail on a busy computer. They waited one second for the page, and this
+second contained loading and compiling the editor. Now the part is loaded before the test begins. With 24
+busy processes on 16 processors, the former version failed in one of two runs and the new one in none of
+three.
+
+The PDF reader without Docker, on machines of GitHub: 21 passed and 3 skipped on macOS, 19 passed and 5
+skipped on Windows. What is skipped are limits that these systems do not have.
 
 ## Throughput
 
