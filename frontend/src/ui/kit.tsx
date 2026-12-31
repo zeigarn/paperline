@@ -5,7 +5,7 @@ import { NavigationType, useNavigationType } from 'react-router'
 import { ApiError, messageOf } from '../api/client'
 import { formatDateTime, formatFull } from '../format'
 
-type Tone = 'primary' | 'danger' | 'quiet'
+type Tone = 'primary' | 'sign' | 'danger' | 'quiet'
 
 export function Button({
   tone,
@@ -26,6 +26,11 @@ export function Button({
       {children}
     </button>
   )
+}
+
+/** A sheet on the desk, for what is read or filled in. */
+export function Paper({ className = '', children }: { className?: string; children: ReactNode }) {
+  return <div className={`paper px-4 py-4 sm:px-7 sm:py-6 ${className}`}>{children}</div>
 }
 
 /** The head of a page: what it is, one sentence if needed, and what can be done here. */
@@ -57,9 +62,9 @@ export function PageHead({
         <h1 ref={heading} tabIndex={-1} className="outline-none wrap-anywhere">
           {title}
         </h1>
-        {children && <div className="mt-2 text-ink-soft">{children}</div>}
+        {children && <div className="mt-2.5 text-ink-soft">{children}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2 md:pt-1">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2.5 md:pt-0.5">{actions}</div>}
     </header>
   )
 }
@@ -91,9 +96,9 @@ export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void
 /** Says why there is nothing here and what to do next. */
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="panel px-6 py-14 text-center">
-      <p className="text-[1.0625rem] font-semibold">{title}</p>
-      {children && <div className="mx-auto mt-1 max-w-[52ch] text-ink-soft">{children}</div>}
+    <div className="border-y border-rule py-10">
+      <p className="text-[1.375rem]">{title}</p>
+      {children && <div className="mt-1 max-w-[52ch] text-ink-soft">{children}</div>}
     </div>
   )
 }
@@ -176,7 +181,7 @@ export function Field({ label, hint, error, optional, children }: FieldProps) {
   const notes = [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ')
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block font-medium">
+      <label htmlFor={id} className="mb-1.5 block">
         {label}
         {optional && <span className="font-normal text-ink-soft"> (optional)</span>}
       </label>
@@ -226,17 +231,17 @@ export function Dialog({
         event.preventDefault()
         onClose()
       }}
-      className={`dialog ${wide ? 'max-w-3xl' : 'max-w-lg'}`}
+      className={`paper dialog ${wide ? 'max-w-3xl' : 'max-w-lg'}`}
     >
       <div className="flex items-start justify-between gap-4 px-6 pt-5.5">
-        <h2 id={id} className="text-[1.375rem] wrap-anywhere">
+        <h2 id={id} className="text-[1.625rem] wrap-anywhere">
           {title}
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="icon-button -mt-0.5 -mr-1.5 bg-fill"
+          className="icon-button -mt-1 -mr-1.5"
         >
           <X size={17} strokeWidth={2.4} aria-hidden />
         </button>

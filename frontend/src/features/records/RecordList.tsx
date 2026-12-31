@@ -4,7 +4,7 @@ import { client, send } from '../../api/client'
 import { useRecords } from '../../api/queries'
 import { humanise } from '../../format'
 import { Value } from '../../ui/Value'
-import { Choice, Empty, ErrorNote, Loading, MoreButton, PageHead, Time } from '../../ui/kit'
+import { Choice, Empty, ErrorNote, Loading, MoreButton, PageHead, Paper, Time } from '../../ui/kit'
 
 export function RecordList() {
   const [search, setSearch] = useSearchParams()
@@ -69,36 +69,38 @@ function RecordTable({ collection }: { collection: string }) {
   const columns = [...new Set(items.flatMap((item) => Object.keys(item.data)))].sort()
   return (
     <>
-      <div className="-mx-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Records">
-        <table className="table table-rows">
-          <thead>
-            <tr>
-              <th scope="col">Saved</th>
-              {columns.map((column) => (
-                <th key={column} scope="col">
-                  {humanise(column)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <Link to={`/runs/${item.run_id}`}>
-                    <Time value={item.created_at} />
-                  </Link>
-                </td>
+      <Paper>
+        <div className="-mx-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Records">
+          <table className="table table-rows">
+            <thead>
+              <tr>
+                <th scope="col">Saved</th>
                 {columns.map((column) => (
-                  <td key={column} className="max-w-[34ch] min-w-32">
-                    <Cell value={item.data[column]} />
-                  </td>
+                  <th key={column} scope="col">
+                    {humanise(column)}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <Link to={`/runs/${item.run_id}`}>
+                      <Time value={item.created_at} />
+                    </Link>
+                  </td>
+                  {columns.map((column) => (
+                    <td key={column} className="max-w-[34ch] min-w-32">
+                      <Cell value={item.data[column]} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Paper>
       <MoreButton query={records} />
     </>
   )

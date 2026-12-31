@@ -46,16 +46,16 @@ export function WorkflowList() {
               {!archived && canEdit && 'Create one from an example, or start with an empty page.'}
             </Empty>
           ) : (
-            <ul className="border-y border-rule">
+            <ul className="paper px-4 sm:px-7">
               {workflows.data.map((workflow) => (
                 <li
                   key={workflow.id}
-                  className="grid items-center gap-x-8 gap-y-3 border-b border-rule py-5 last:border-0 md:grid-cols-[minmax(0,1fr)_14rem_6rem]"
+                  className="grid items-center gap-x-8 gap-y-3 border-b border-rule py-6 last:border-0 md:grid-cols-[minmax(0,1fr)_14rem_6rem]"
                 >
                   <div>
                     <Link
                       to={`/workflows/${workflow.id}`}
-                      className="text-[1.125rem] font-semibold tracking-[-0.01em] text-ink"
+                      className="text-[1.5rem] leading-tight tracking-[-0.014em] text-ink"
                     >
                       {workflow.name}
                     </Link>
@@ -94,7 +94,7 @@ export function WorkflowList() {
           )}
         </>
       )}
-      <p className="mt-5 -ml-2.5">
+      <p className="mt-4 -ml-2.5">
         <button
           type="button"
           className="button button-quiet"

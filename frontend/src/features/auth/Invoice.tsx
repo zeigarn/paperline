@@ -12,15 +12,15 @@ const VALUES: [string, string][] = [
 ]
 
 /** What the application does, in one picture: values are marked, then a person signs. */
-export function Paper() {
+export function Invoice() {
   return (
     <div
       aria-hidden
-      className="w-[33rem] rotate-[1.6deg] rounded-[0.4rem] bg-sheet px-12 pt-12 pb-10 shadow-float select-none"
+      className="paper w-[35rem] px-14 pt-14 pb-12 font-document text-[0.9375rem] shadow-float! select-none"
     >
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-[1.35rem] font-semibold tracking-[-0.02em]">Aurora Carta S.r.l.</p>
+          <p className="text-[1.2rem] font-bold">Aurora Carta S.r.l.</p>
           <p className="text-small text-ink-soft">Via dei Tigli 14, 06100 Perugia</p>
         </div>
         <p className="text-right text-small text-ink-soft">
@@ -70,7 +70,7 @@ export function Paper() {
             d="M14 46c14-6 26-34 34-34 7 0-6 36 1 36 6 0 12-22 18-22 5 0-3 18 3 18 7 0 9-26 15-26 4 0-2 26 4 26 8 0 12-20 19-20 6 0-1 16 6 16s10-14 17-14c5 0 1 12 8 12 12 0 38-10 78-16"
           />
         </svg>
-        <p className="border-t border-rule-strong pt-1.5 text-small text-ink-soft">
+        <p className="border-t border-rule-strong pt-1.5 font-sans text-small text-ink-soft">
           Approved by Alba Approver
         </p>
       </div>

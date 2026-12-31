@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Save, Send } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError, client, fieldErrors, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
@@ -10,6 +11,9 @@ import { Status } from '../../ui/Status'
 import { Marked, Values } from '../../ui/Value'
 import { Button, Choice, ErrorNote, Field, Loading, Notice, PageHead, Time } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
+import { Lines } from './Lines'
+import { placesOf } from './places'
+import type { Place } from './places'
 
 type Approval = Schemas['ApprovalDetail']
 
@@ -22,13 +26,26 @@ export function ApprovalPage() {
   return <ApprovalView approval={approval.data} reload={() => void approval.refetch()} />
 }
 
+const isPdf = (document: Schemas['DocumentOut']) => document.media_type === 'application/pdf'
+
 function ApprovalView({ approval, reload }: { approval: Approval; reload: () => void }) {
   const open = approval.status === 'pending'
+  const area = useRef<HTMLDivElement>(null)
+  const { document, document_text: text, fields } = approval
   const proposed = new Set(
     open
-      ? approval.fields.filter((field) => field.from_ai && field.value !== null).map((f) => f.key)
+      ? fields.filter((field) => field.from_ai && field.value !== null).map((field) => field.key)
       : [],
   )
+  // Browsers of phones do not show a PDF inside a page, so the text comes first there.
+  const [view, setView] = useState<View>(() =>
+    document && isPdf(document) && window.matchMedia('(min-width: 48rem)').matches
+      ? 'original'
+      : 'text',
+  )
+  const places = useMemo(() => (text ? placesOf(text, fields) : []), [text, fields])
+  const linked = view === 'text' && places.length > 0
+
   return (
     <>
       <PageHead title={approval.step}>
@@ -41,27 +58,40 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
         </p>
       </PageHead>
       <div
-        className={`grid items-start gap-x-10 gap-y-8 ${approval.document ? 'xl:grid-cols-[minmax(0,1fr)_minmax(24rem,31rem)]' : 'max-w-3xl'}`}
+        ref={area}
+        className={`relative grid items-start gap-x-20 gap-y-10 ${document ? 'xl:grid-cols-[minmax(0,1fr)_minmax(25rem,30rem)]' : 'max-w-3xl'}`}
       >
-        {approval.document && (
-          <SourceDocument document={approval.document} text={approval.document_text} />
+        {document && (
+          <SourceDocument
+            document={document}
+            text={text}
+            places={places}
+            view={view}
+            setView={setView}
+          />
         )}
-        <section aria-labelledby="values" className="min-w-0 order-first xl:order-none">
+        <section aria-labelledby="values" className="order-first min-w-0 xl:order-none">
           <h2 id="values">Values to decide about</h2>
-          {approval.instructions && <p className="mt-1">{approval.instructions}</p>}
+          {approval.instructions && <p className="mt-2">{approval.instructions}</p>}
           {proposed.size > 0 && (
-            <p className="mt-1 text-ink-soft">
+            <p className="mt-2 text-ink-soft">
               <Marked>Marked values</Marked> are proposals of a model.
             </p>
           )}
-          <div className="mt-3 border-t border-rule">
+          <div className="mt-4">
             <Values
-              values={Object.fromEntries(approval.fields.map((field) => [field.key, field.value]))}
-              labels={Object.fromEntries(approval.fields.map((field) => [field.key, field.label]))}
+              values={Object.fromEntries(fields.map((field) => [field.key, field.value]))}
+              labels={Object.fromEntries(fields.map((field) => [field.key, field.label]))}
               proposed={(key) => proposed.has(key)}
             />
           </div>
-          <div className="mt-6 space-y-5">
+          {linked && (
+            <p className="mt-3 text-small text-ink-soft max-xl:hidden">
+              A line leads to the same words in the document. It is no check: compare a bank account
+              with one that you already know. Values that are written differently have no line.
+            </p>
+          )}
+          <div className="mt-7 space-y-6">
             {open && approval.consequences.length > 0 && (
               <Consequences items={approval.consequences} />
             )}
@@ -72,6 +102,7 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
             {!open && <Outcome approval={approval} />}
           </div>
         </section>
+        {document && linked && <Lines area={area} />}
       </div>
     </>
   )
@@ -86,9 +117,9 @@ function Consequences({ items }: { items: Approval['consequences'] }) {
         {items.map((item) => (
           <li key={item.step} className="flex gap-2.5">
             {item.kind === 'webhook' ? (
-              <Send size={17} className="mt-0.5 shrink-0 text-stamp" aria-hidden />
+              <Send size={17} className="mt-1 shrink-0 text-ink-soft" aria-hidden />
             ) : (
-              <Save size={17} className="mt-0.5 shrink-0 text-stamp" aria-hidden />
+              <Save size={17} className="mt-1 shrink-0 text-ink-soft" aria-hidden />
             )}
             <span className="min-w-0 wrap-anywhere">
               {item.kind === 'webhook'
@@ -146,7 +177,7 @@ function Decide({ approval, reload }: { approval: Approval; reload: () => void }
 
   return (
     <form
-      className="space-y-4 rounded-panel bg-person-pale/60 p-5"
+      className="space-y-4 rounded-panel bg-desk-deep p-5 sm:p-6"
       onSubmit={(event) => event.preventDefault()}
     >
       {decide.isError && <ErrorNote error={decide.error} retry={stale ? reload : undefined} />}
@@ -171,8 +202,8 @@ function Decide({ approval, reload }: { approval: Approval; reload: () => void }
       </Field>
       <div className="flex flex-wrap gap-2">
         <Button
-          tone="primary"
-          className="grow"
+          tone="sign"
+          className="min-h-13 grow"
           busy={decide.isPending && decide.variables === 'approved'}
           disabled={decide.isPending}
           onClick={() => decide.mutate('approved')}
@@ -180,7 +211,7 @@ function Decide({ approval, reload }: { approval: Approval; reload: () => void }
           Approve these values
         </Button>
         <Button
-          tone="danger"
+          className="min-h-13 px-6"
           busy={decide.isPending && decide.variables === 'rejected'}
           disabled={decide.isPending}
           onClick={() => (comment.trim() ? decide.mutate('rejected') : setMissing(true))}
@@ -198,25 +229,28 @@ function Decide({ approval, reload }: { approval: Approval; reload: () => void }
   )
 }
 
+type View = 'original' | 'text'
+
 function SourceDocument({
   document,
   text,
+  places,
+  view,
+  setView,
 }: {
   document: Schemas['DocumentOut']
   text: string | null
+  places: Place[]
+  view: View
+  setView: (view: View) => void
 }) {
-  const isPdf = document.media_type === 'application/pdf'
-  // Browsers of phones do not show a PDF inside a page, so the text comes first there.
-  const [view, setView] = useState<'original' | 'text'>(() =>
-    isPdf && window.matchMedia('(min-width: 48rem)').matches ? 'original' : 'text',
-  )
   const url = `/api/v1/documents/${document.id}/content`
   return (
     <section aria-label="Document" className="min-w-0">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
         <h2 className="min-w-0 wrap-anywhere">{document.filename}</h2>
-        <div className="flex gap-2">
-          {isPdf && (
+        <div className="flex items-center gap-7">
+          {isPdf(document) && (
             <Choice
               label="Show"
               value={view}
@@ -227,7 +261,7 @@ function SourceDocument({
               onChange={setView}
             />
           )}
-          <a className="button" href={url} download>
+          <a className="button button-quiet px-0!" href={url} download>
             Download
           </a>
         </div>
@@ -236,17 +270,39 @@ function SourceDocument({
         <iframe
           title={`Original document ${document.filename}`}
           src={`${url}?inline=true#view=FitH&navpanes=0`}
-          className="block h-[34rem] w-full rounded-panel bg-well xl:h-[calc(100dvh-14rem)]"
+          className="paper block h-[36rem] w-full xl:h-[calc(100dvh-13rem)] xl:min-h-[36rem]"
         />
       ) : (
         <pre
           tabIndex={0}
+          data-paper
           aria-label="Text of the document"
-          className="panel max-h-[calc(100dvh-14rem)] overflow-auto p-6 font-sans whitespace-pre-wrap"
+          className="paper max-h-[max(36rem,calc(100dvh-13rem))] overflow-auto px-5 py-6 font-document text-[0.9375rem] leading-[1.6] whitespace-pre-wrap sm:px-11 sm:py-10"
         >
-          {text ?? 'The text is not available.'}
+          {text === null ? (
+            'The text is not available.'
+          ) : (
+            <DocumentWords text={text} places={places} />
+          )}
         </pre>
       )}
     </section>
   )
+}
+
+/** The text of the document. Where one of the values stands, the words are underlined in yellow. */
+function DocumentWords({ text, places }: { text: string; places: Place[] }) {
+  const parts: ReactNode[] = []
+  let at = 0
+  for (const { key, from, to } of places) {
+    parts.push(text.slice(at, from))
+    parts.push(
+      <span key={from} data-place={key} className="place">
+        {text.slice(from, to)}
+      </span>,
+    )
+    at = to
+  }
+  parts.push(text.slice(at))
+  return parts
 }

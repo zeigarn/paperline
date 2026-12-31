@@ -19,7 +19,7 @@ export function Notices({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center md:bottom-7"
       >
         {message && (
-          <p className="rounded-full bg-ink px-5 py-2.5 font-medium text-sheet shadow-float">
+          <p className="rounded-control bg-ink px-5 py-2.5 font-medium text-desk shadow-float">
             {message}
           </p>
         )}

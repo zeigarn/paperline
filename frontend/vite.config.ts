@@ -13,10 +13,17 @@ export default defineConfig({
     proxy: { '/api': process.env.PAPERLINE_API ?? 'http://127.0.0.1:8000' },
   },
   // Everything stays a file of its own: the content policy does not allow data in the style sheet.
-  build: { sourcemap: false, chunkSizeWarningLimit: 400, assetsInlineLimit: 0 },
+  build: {
+    sourcemap: false,
+    chunkSizeWarningLimit: 400,
+    assetsInlineLimit: 0,
+    // The first versions with light-dark(). For older ones it would be replaced by something that is
+    // decided once for the whole page, and then the paper would have the colours of the desk.
+    cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'],
+  },
   test: {
     environment: 'jsdom',
-    include: ['tests/**/*.test.tsx'],
+    include: ['tests/**/*.test.{ts,tsx}'],
     setupFiles: './tests/setup.ts',
     restoreMocks: true,
     testTimeout: 15_000,

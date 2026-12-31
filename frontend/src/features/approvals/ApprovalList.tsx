@@ -3,7 +3,6 @@ import type { Schemas } from '../../api/client'
 import { useApprovals } from '../../api/queries'
 import { Status } from '../../ui/Status'
 import { Choice, Empty, ErrorNote, Loading, MoreButton, PageHead, Time } from '../../ui/kit'
-import { KindIcon } from '../../workflow/KindIcon'
 
 export function ApprovalList() {
   const [search, setSearch] = useSearchParams()
@@ -39,7 +38,7 @@ export function ApprovalList() {
                 'New requests appear here as soon as a workflow asks for one.'}
             </Empty>
           ) : (
-            <ul className="-mx-3">
+            <ul className="max-w-4xl space-y-3">
               {items.map((item) => (
                 <Request key={item.id} item={item} />
               ))}
@@ -54,23 +53,20 @@ export function ApprovalList() {
 
 function Request({ item }: { item: Schemas['ApprovalOut'] }) {
   return (
-    <li className="group relative px-3 hover:rounded-xl hover:bg-well">
-      <div className="grid gap-x-6 gap-y-1 border-b border-rule py-4 group-last:border-0 sm:grid-cols-[1fr_auto] sm:items-center">
-        <div className="flex gap-3.5">
-          <KindIcon type="approval" size={36} />
-          <div className="min-w-0">
-            <Link
-              to={`/approvals/${item.id}`}
-              className="text-[1.0625rem] font-semibold text-ink after:absolute after:inset-0"
-            >
-              {item.step}
-            </Link>
-            <p className="text-ink-soft">
-              {item.workflow.name}, started by {item.started_by.display_name}
-            </p>
-          </div>
+    <li className="paper relative px-4 py-4 transition-[translate] duration-200 ease-settle hover:translate-x-1.5 sm:px-6">
+      <div className="grid gap-x-6 gap-y-1 sm:grid-cols-[1fr_auto] sm:items-center">
+        <div className="min-w-0">
+          <Link
+            to={`/approvals/${item.id}`}
+            className="text-[1.375rem] leading-tight tracking-[-0.01em] text-ink after:absolute after:inset-0"
+          >
+            {item.step}
+          </Link>
+          <p className="text-ink-soft">
+            {item.workflow.name}, started by {item.started_by.display_name}
+          </p>
         </div>
-        <div className="max-sm:pl-12.5 sm:text-right">
+        <div className="sm:text-right">
           <p className="text-ink-soft">
             <Time value={item.decided_at ?? item.created_at} />
           </p>

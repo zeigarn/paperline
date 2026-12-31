@@ -1,10 +1,9 @@
 import { isAi, kindOf } from './nodeTypes'
 
-/** The colour says who acts: yellow is a model, purple is a person, blue acts in other places. */
+/** Yellow is a model, which only proposes. A person has the full ink. */
 function colorOf(type: string): string {
   if (isAi(type)) return 'bg-marker text-on-marker'
-  if (type === 'approval') return 'bg-person-pale text-person'
-  if (type === 'record.save' || type === 'webhook.send') return 'bg-stamp-pale text-stamp'
+  if (type === 'approval') return 'bg-ink text-sheet'
   return 'bg-fill text-ink-soft'
 }
 

@@ -90,13 +90,11 @@ export function Values({
   const entries = Object.entries(values)
   if (entries.length === 0) return <p className="text-ink-soft">This step has no result.</p>
   return (
-    <dl className="grid grid-cols-1 sm:grid-cols-[minmax(8rem,13rem)_1fr]">
+    <dl className="grid grid-cols-1 sm:grid-cols-[minmax(8rem,11rem)_1fr]">
       {entries.map(([key, value], index) => (
-        <div key={key} className="group contents">
-          <dt className="pt-3 pr-4 text-ink-soft sm:border-b sm:border-rule sm:pb-3 sm:group-last:border-0">
-            {labels[key] ?? humanise(key)}
-          </dt>
-          <dd className="min-w-0 border-b border-rule pb-3 font-medium group-last:border-0 sm:pt-3">
+        <div key={key} data-value={key} className="group contents">
+          <dt className="pt-2.5 pr-4 text-ink-soft sm:pb-2.5">{labels[key] ?? humanise(key)}</dt>
+          <dd className="min-w-0 pb-2.5 text-[1.1875rem] leading-snug sm:pt-2">
             <Value value={value} turn={proposed?.(key) ? index : undefined} />
           </dd>
         </div>

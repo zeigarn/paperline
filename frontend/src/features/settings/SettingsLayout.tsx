@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useCan } from '../../api/queries'
-import { PageHead, useChosenInView } from '../../ui/kit'
+import { PageHead, Paper, useChosenInView } from '../../ui/kit'
 
 /** One area with several pages. People without more rights only have their own account. */
 export function SettingsLayout() {
@@ -16,7 +16,7 @@ export function SettingsLayout() {
     <>
       <PageHead title="Settings" />
       {sections.length > 1 && (
-        <nav aria-label="Settings" className="mb-10">
+        <nav aria-label="Settings" className="mb-7">
           <div ref={row} className="choice">
             {sections.map(({ to, label }) => (
               <NavLink key={to} to={to} end>
@@ -26,7 +26,9 @@ export function SettingsLayout() {
           </div>
         </nav>
       )}
-      <Outlet />
+      <Paper className="max-w-5xl">
+        <Outlet />
+      </Paper>
     </>
   )
 }

@@ -1,96 +1,123 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/hanken-grotesk/wght.css';
+@import '@fontsource-variable/source-serif-4/opsz.css';
+@import '@fontsource-variable/source-serif-4/opsz-italic.css';
 
 /*
-  A sheet of paper on a desk. The page is one white sheet, the navigation lies beside it.
+  A desk in deep green. What people read and sign lies on it as paper, everything else is written on
+  the desk itself.
 
-  Colour always says who or what: ink blue is finished work and everything that can be pressed,
-  the yellow highlighter is a value that a model proposed and nobody confirmed, purple is a person,
-  red is a problem. Everything else stays neutral. Each colour has a value for light and for dark.
+  Each colour has a value for paper and one for the desk, so a component looks right on both: `.paper`
+  switches to the first. In the dark appearance the desk is darker, and the paper is dark too.
+
+  Yellow is a value that a model proposed and nobody confirmed, and the button that confirms it. Red is
+  a problem. Everything else is ink.
 */
 @theme {
-  --font-sans: 'Hanken Grotesk Variable', 'Segoe UI Variable', system-ui, sans-serif;
+  --font-sans: 'Source Serif 4 Variable', Georgia, serif;
+  --font-document: Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
 
   --color-*: initial;
-  --color-desk: light-dark(#ebefec, #0d1110);
-  --color-desk-deep: light-dark(#dce3de, #1f2623);
-  --color-sheet: light-dark(#ffffff, #171c1a);
-  --color-well: light-dark(#f4f7f5, #1f2523);
-  --color-fill: light-dark(#e7ece9, #2a312e);
-  --color-fill-deep: light-dark(#d9e0dc, #38413d);
+  --color-desk: #1d3a30;
+  --color-desk-deep: #142a22;
+  --color-sheet: light-dark(#ffffff, #1d3a30);
+  --color-well: light-dark(#f2f5f0, #27493d);
+  --color-fill: light-dark(#e6ebe4, #2c5245);
+  --color-fill-deep: light-dark(#d7dfd6, #386454);
   --color-thumb: light-dark(#ffffff, #48524d);
-  --color-rule: light-dark(#e2e8e4, #2b322f);
-  --color-rule-strong: light-dark(#828e87, #7a8781);
-  --color-ink: light-dark(#131a17, #eef3f0);
-  --color-ink-soft: light-dark(#55605a, #a5b1ab);
-  --color-stamp: light-dark(#2b3fd1, #a3adff);
-  --color-stamp-deep: light-dark(#2130a6, #bdc4ff);
-  --color-stamp-pale: light-dark(#e9ecfd, #252b50);
-  --color-on-stamp: light-dark(#ffffff, #0d1130);
-  --color-marker: #ffe45c;
-  --color-on-marker: #1c1a08;
-  --color-bad: light-dark(#b3261e, #ff938a);
-  --color-bad-pale: light-dark(#fcebe9, #43201e);
-  --color-person: light-dark(#7a3aa6, #d0a8f3);
-  --color-person-pale: light-dark(#f4ebfa, #35254a);
-  --color-shade: light-dark(rgb(15 25 20 / 0.34), rgb(0 0 0 / 0.6));
+  --color-rule: light-dark(#d9dfd8, #3b6052);
+  --color-rule-strong: light-dark(#75827b, #86a597);
+  --color-ink: light-dark(#17201c, #f3f6f1);
+  --color-ink-soft: light-dark(#4d5953, #b4c7bc);
+  --color-stamp: light-dark(#1b5a44, #f3f6f1);
+  --color-stamp-deep: light-dark(#123f30, #ffffff);
+  --color-stamp-pale: light-dark(#e3ede4, #2c5245);
+  --color-on-stamp: light-dark(#ffffff, #17201c);
+  --color-marker: #ffe25a;
+  --color-marker-deep: #ffd21f;
+  --color-on-marker: #1a1a08;
+  --color-bad: light-dark(#a02415, #ffb5a5);
+  --color-bad-pale: light-dark(#fae6e0, #552c23);
+  --color-person: light-dark(#17201c, #f3f6f1);
+  --color-person-pale: light-dark(#eef1eb, #142a22);
+  --color-shade: rgb(8 18 14 / 0.62);
 
   /* Checked for colour blindness and for the lightness of each surface */
-  --color-chart-done: light-dark(#2b3fd1, #7584ff);
-  --color-chart-open: light-dark(#98a4f0, #4f5aa8);
-  --color-chart-failed: light-dark(#d5382c, #f0685c);
-  --color-chart-cancelled: light-dark(#aab5af, #69756f);
+  --color-chart-done: light-dark(#1b5a44, #8fc7ab);
+  --color-chart-open: light-dark(#8fb3a1, #527f6c);
+  --color-chart-failed: light-dark(#c6432d, #ff937c);
+  --color-chart-cancelled: light-dark(#b3bcb5, #69786f);
 
-  --text-small: 0.86rem;
-  --text-small--line-height: 1.45;
-  --text-tiny: 0.76rem;
-  --text-tiny--line-height: 1.4;
+  --text-small: 0.93rem;
+  --text-small--line-height: 1.42;
+  --text-tiny: 0.84rem;
+  --text-tiny--line-height: 1.35;
 
-  --radius-control: 0.625rem;
-  --radius-panel: 1rem;
-  --radius-sheet: 1.375rem;
-  --shadow-thumb: 0 1px 2px rgb(10 20 15 / 0.12), 0 0 0 0.5px rgb(10 20 15 / 0.06);
-  --shadow-float: 0 2px 6px rgb(10 20 15 / 0.08), 0 18px 48px -12px rgb(10 20 15 / 0.32);
+  --radius-control: 2px;
+  --radius-panel: 2px;
+  --radius-sheet: 2px;
+  --shadow-thumb: 0 1px 2px rgb(8 20 15 / 0.3);
+  --shadow-paper: 0 2px 3px rgb(8 20 15 / 0.32), 0 22px 44px -14px rgb(6 18 13 / 0.5);
+  --shadow-float: 0 2px 6px rgb(8 20 15 / 0.3), 0 26px 60px -12px rgb(4 14 10 / 0.6);
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@utility night {
+  --color-desk: #101a16;
+  --color-desk-deep: #0a120f;
+  --color-sheet: light-dark(#ffffff, #101a16);
+  --color-well: light-dark(#f2f5f0, #1c2a24);
+  --color-fill: light-dark(#e6ebe4, #24352d);
+  --color-fill-deep: light-dark(#d7dfd6, #30463c);
+  --color-rule: light-dark(#d9dfd8, #2f433a);
+  --color-stamp-pale: light-dark(#e3ede4, #24352d);
+  --color-person-pale: light-dark(#eef1eb, #0a120f);
+  --paper-scheme: dark;
+  --paper: #1a2721;
+  --paper-well: #22322b;
+  --paper-rule: #34493f;
 }
 
 @layer base {
   html {
-    color-scheme: light dark;
+    /* The desk is dark in both appearances. Only the paper changes. */
+    color-scheme: dark;
     background: var(--color-desk);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: 100%;
   }
-  html[data-appearance='light'] {
-    color-scheme: light;
-  }
   html[data-appearance='dark'] {
-    color-scheme: dark;
+    @apply night;
+  }
+  @media (prefers-color-scheme: dark) {
+    html:not([data-appearance='light']) {
+      @apply night;
+    }
   }
   body {
-    font-size: 0.9375rem;
-    line-height: 1.5;
+    font-size: 1.0625rem;
+    line-height: 1.45;
   }
   h1 {
-    font-size: clamp(1.75rem, 1.3rem + 1.5vw, 2.375rem);
-    font-weight: 600;
-    line-height: 1.12;
-    letter-spacing: -0.024em;
+    font-size: clamp(2rem, 1.5rem + 1.7vw, 2.75rem);
+    font-weight: 400;
+    line-height: 1.06;
+    letter-spacing: -0.022em;
     text-wrap: balance;
   }
   h2 {
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.3;
+    font-size: 1.5rem;
+    font-weight: 400;
+    line-height: 1.2;
     letter-spacing: -0.014em;
   }
   h3 {
-    font-size: 1rem;
-    font-weight: 620;
-    letter-spacing: -0.006em;
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.004em;
   }
   a {
     color: var(--color-stamp);
@@ -105,7 +132,7 @@
   :focus-visible {
     outline: 2.5px solid var(--color-stamp);
     outline-offset: 2px;
-    border-radius: 6px;
+    border-radius: 2px;
   }
   ::selection {
     background: color-mix(in oklab, var(--color-stamp) 24%, transparent);
@@ -130,68 +157,89 @@
 }
 
 @layer components {
+  /* What lies on the desk. Everything inside takes the colours for paper. */
+  .paper {
+    color-scheme: var(--paper-scheme, light);
+    --color-sheet: var(--paper, #ffffff);
+    --color-well: var(--paper-well, #f2f5f0);
+    --color-rule: var(--paper-rule, #d9dfd8);
+    border-radius: 2px;
+    background: var(--color-sheet);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-paper);
+  }
+
   .button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
-    min-height: 2.375rem;
-    padding: 0.35rem 1.05rem;
-    border-radius: 999px;
-    background: var(--color-fill);
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.35rem 1.15rem;
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px var(--color-rule-strong);
     color: var(--color-ink);
-    font-weight: 560;
+    font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
     transition:
       background-color 0.15s,
-      scale 0.15s var(--ease-settle);
+      translate 0.15s var(--ease-settle);
   }
   .button:hover:not(:disabled) {
-    background: var(--color-fill-deep);
+    background: var(--color-fill);
     text-decoration: none;
   }
   .button:active:not(:disabled) {
-    scale: 0.97;
-  }
-  .button:focus-visible {
-    border-radius: 999px;
+    translate: 0 1px;
   }
   .button:disabled {
     cursor: not-allowed;
     color: color-mix(in oklab, var(--color-ink-soft) 75%, transparent);
-    background: var(--color-well);
+    box-shadow: inset 0 0 0 1px var(--color-rule);
   }
   .button-primary:not(:disabled) {
     background: var(--color-stamp);
     color: var(--color-on-stamp);
+    box-shadow: none;
+    font-weight: 600;
   }
   .button-primary:hover:not(:disabled) {
     background: var(--color-stamp-deep);
   }
+  /* Confirms what is marked in yellow. Only for a decision. */
+  .button-sign:not(:disabled) {
+    background: var(--color-marker);
+    color: var(--color-on-marker);
+    box-shadow: none;
+    font-weight: 600;
+  }
+  .button-sign:hover:not(:disabled) {
+    background: var(--color-marker-deep);
+  }
   .button-danger:not(:disabled) {
-    background: var(--color-bad-pale);
     color: var(--color-bad);
+    box-shadow: inset 0 0 0 1px currentColor;
   }
   .button-danger:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--color-bad-pale) 88%, var(--color-bad));
+    background: var(--color-bad-pale);
   }
   .button-quiet:not(:disabled) {
-    background: transparent;
-    color: var(--color-stamp);
+    box-shadow: none;
     padding-inline: 0.7rem;
-  }
-  .button-quiet:hover:not(:disabled) {
-    background: var(--color-stamp-pale);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--color-rule-strong);
+    text-underline-offset: 4px;
   }
 
   .icon-button {
     display: inline-grid;
     place-items: center;
-    width: 2rem;
-    height: 2rem;
+    width: 2.25rem;
+    height: 2.25rem;
     flex-shrink: 0;
-    border-radius: 999px;
+    border-radius: 2px;
     color: var(--color-ink-soft);
     cursor: pointer;
     transition: background-color 0.15s;
@@ -205,16 +253,12 @@
     opacity: 0.35;
   }
 
-  /* One choice out of a few. The chosen one lies on top. */
+  /* One choice out of a few, written in a line. */
   .choice {
-    position: relative;
-    display: inline-flex;
+    display: flex;
     max-width: 100%;
-    gap: 2px;
-    padding: 3px;
+    gap: 1.6rem;
     overflow-x: auto;
-    border-radius: 999px;
-    background: var(--color-fill);
     scrollbar-width: none;
   }
   .choice > * {
@@ -222,11 +266,9 @@
     align-items: center;
     gap: 0.4rem;
     flex-shrink: 0;
-    min-height: 2rem;
-    padding: 0.2rem 0.95rem;
-    border-radius: 999px;
+    min-height: 2.5rem;
+    border-bottom: 2px solid transparent;
     color: var(--color-ink-soft);
-    font-weight: 540;
     white-space: nowrap;
     cursor: pointer;
     transition: color 0.15s;
@@ -237,18 +279,16 @@
   }
   .choice > [aria-pressed='true'],
   .choice > [aria-current='page'] {
-    background: var(--color-thumb);
+    border-color: currentColor;
     color: var(--color-ink);
-    box-shadow: var(--shadow-thumb);
   }
   .choice > *:focus-visible {
-    border-radius: 999px;
     outline-offset: -2px;
   }
 
   .input {
     width: 100%;
-    min-height: 2.5rem;
+    min-height: 2.75rem;
     padding: 0.4rem 0.8rem;
     border: 1px solid var(--color-rule-strong);
     border-radius: var(--radius-control);
@@ -278,8 +318,8 @@
   }
   input[type='file']::file-selector-button {
     margin-right: 0.75rem;
-    padding: 0.25rem 0.8rem;
-    border-radius: 999px;
+    padding: 0.35rem 0.8rem;
+    border-radius: 2px;
     background: var(--color-fill);
     color: var(--color-ink);
     font-weight: 560;
@@ -323,7 +363,7 @@
     cursor: not-allowed;
   }
 
-  /* A quiet area inside the sheet */
+  /* A quiet area */
   .panel {
     border-radius: var(--radius-panel);
     background: var(--color-well);
@@ -360,21 +400,13 @@
   .table-rows tbody tr:hover {
     background: var(--color-well);
   }
-  .table-rows td:first-child {
-    border-top-left-radius: 0.75rem;
-    border-bottom-left-radius: 0.75rem;
-  }
-  .table-rows td:last-child {
-    border-top-right-radius: 0.75rem;
-    border-bottom-right-radius: 0.75rem;
-  }
 
-  /* The highlighter. The edges are a little uneven, as if drawn by hand. */
+  /* The highlighter. */
   .marker {
-    padding: 0.06em 0.34em 0.1em;
+    padding: 0.04em 0.34em 0.08em;
     /* The text stays in line with the text that is not marked. */
     margin-left: -0.34em;
-    border-radius: 0.5em 0.22em 0.42em 0.18em;
+    border-radius: 1px;
     background: linear-gradient(var(--color-marker), var(--color-marker)) no-repeat 0 0 / 100% 100%;
     color: var(--color-on-marker);
     box-decoration-break: clone;
@@ -390,10 +422,16 @@
     }
   }
 
+  /* The same words as one of the values. Not the highlighter: this says where, not what to believe. */
+  .place {
+    text-decoration: underline 2px #c9a400;
+    text-underline-offset: 3px;
+  }
+
   .signature {
     fill: none;
-    stroke: var(--color-stamp);
-    stroke-width: 3;
+    stroke: var(--color-ink);
+    stroke-width: 2.4;
     stroke-linecap: round;
     stroke-linejoin: round;
     stroke-dasharray: 1;
@@ -416,12 +454,10 @@
 
   .dialog {
     margin: auto;
+    padding: 0;
     width: calc(100% - 2rem);
     max-height: calc(100dvh - 3rem);
     overflow-y: auto;
-    border-radius: var(--radius-sheet);
-    background: var(--color-sheet);
-    color: var(--color-ink);
     box-shadow: var(--shadow-float);
     transition:
       opacity 0.2s,
@@ -461,7 +497,7 @@
 /* The picture of a workflow. The library brings the behaviour, the look is ours. */
 .react-flow {
   --xy-edge-stroke: var(--color-rule-strong);
-  --xy-edge-stroke-width: 1.6;
+  --xy-edge-stroke-width: 1.8;
   --xy-edge-stroke-selected: var(--color-stamp);
   --xy-connectionline-stroke: var(--color-stamp);
   --xy-connectionline-stroke-width: 2;
@@ -469,8 +505,8 @@
   --xy-attribution-background-color: transparent;
 }
 .react-flow__handle {
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   border: 2.5px solid var(--color-sheet);
   border-radius: 50%;
   background: var(--color-rule-strong);
@@ -484,10 +520,8 @@
   stroke-width: 2.6;
 }
 .react-flow__controls {
-  border-radius: 999px;
   overflow: hidden;
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-thumb);
+  background: var(--color-desk-deep);
 }
 .react-flow__controls-button {
   display: grid;

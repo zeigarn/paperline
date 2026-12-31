@@ -1,19 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  ChartNoAxesColumn,
-  Files,
-  LogOut,
-  Play,
-  Settings,
-  UserRoundPen,
-  Workflow,
-} from 'lucide-react'
+import { ChartNoAxesColumn, Files, Play, Settings, UserRoundPen, Workflow } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Suspense, useEffect, useEffectEvent } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType, NavigationType } from 'react-router'
 import { ApiError, client, send } from '../../api/client'
 import { useApprovals, useCan, useMe } from '../../api/queries'
-import { Logo } from '../../ui/Logo'
 import { ErrorNote, Loading } from '../../ui/kit'
 import { Login } from './Login'
 
@@ -36,18 +27,15 @@ export function Shell() {
       </div>
     )
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="flex min-h-dvh flex-col">
       <a
         href="#content"
-        className="sr-only z-50 rounded-full bg-ink px-5 py-2.5 text-sheet focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-50 rounded-control bg-ink px-5 py-2.5 text-sheet focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to the content
       </a>
       <Navigation name={me.data.display_name} roles={me.data.roles} />
-      <main
-        id="content"
-        className="min-h-[calc(100dvh-3.75rem)] min-w-0 rounded-t-sheet bg-sheet md:my-2.5 md:mr-2.5 md:min-h-[calc(100dvh-1.25rem)] md:rounded-sheet"
-      >
+      <main id="content" className="flex min-w-0 flex-1 flex-col">
         <Suspense fallback={<Loading what="the page" />}>
           <Outlet />
         </Suspense>
@@ -56,16 +44,16 @@ export function Shell() {
   )
 }
 
-/** The space around every page except the editor, which uses the whole sheet. */
+/** The space around every page except the editor, which uses the whole desk. */
 export function Page() {
   return (
-    <div className="mx-auto max-w-[80rem] px-5 pt-7 pb-28 md:px-10 md:pt-10 md:pb-16 xl:px-14">
+    <div className="mx-auto w-full max-w-[92rem] px-5 pt-5 pb-28 md:px-8 md:pt-8 md:pb-16 xl:px-12">
       <Outlet />
     </div>
   )
 }
 
-/** Beside the sheet on a large screen, below it on a phone. */
+/** One line at the top of a large screen, and a bar below the page on a phone. */
 function Navigation({ name, roles }: { name: string; roles: string[] }) {
   const approver = useCan('approval:decide')
   const reader = useCan('record:read')
@@ -75,19 +63,17 @@ function Navigation({ name, roles }: { name: string; roles: string[] }) {
   const logout = useLogout()
 
   return (
-    <header className="md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:px-3 md:pt-6 md:pb-4">
+    <header className="mx-auto flex w-full max-w-[92rem] flex-wrap items-center gap-x-9 px-5 pt-3 md:px-8 md:pt-4 xl:px-12">
       <NavLink
         to="/"
-        className="flex h-15 items-center gap-2.5 px-5 text-[1.15rem] font-semibold tracking-[-0.02em] text-ink no-underline hover:no-underline md:h-auto md:px-3"
+        className="flex min-h-11 items-center text-[1.6rem] tracking-[-0.018em] text-ink no-underline hover:no-underline"
       >
-        <Logo />
         Paperline
       </NavLink>
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-rule bg-sheet/90 px-1 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] backdrop-blur-xl md:static md:mt-7 md:flex-col md:justify-start md:gap-0.5 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none"
+        className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-rule bg-desk-deep px-1 pb-[env(safe-area-inset-bottom)] md:static md:justify-start md:gap-7 md:border-0 md:bg-transparent md:p-0"
       >
-        <Item to="/" icon={ChartNoAxesColumn} label="Overview" />
         {approver && (
           <Item
             to="/approvals"
@@ -99,23 +85,18 @@ function Navigation({ name, roles }: { name: string; roles: string[] }) {
         <Item to="/runs" icon={Play} label="Runs" />
         <Item to="/workflows" icon={Workflow} label="Workflows" />
         {reader && <Item to="/records" icon={Files} label="Records" />}
+        <Item to="/" icon={ChartNoAxesColumn} label="Overview" />
         <Item to="/settings" icon={Settings} label="Settings" />
       </nav>
-      <div className="mt-auto flex items-center gap-1 pl-3 max-md:hidden">
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{name}</p>
-          <p className="truncate text-small text-ink-soft first-letter:uppercase">
+      <div className="ml-auto flex min-w-0 items-center gap-5 max-lg:hidden">
+        <p className="min-w-0 truncate">
+          {name}{' '}
+          <span className="inline-block text-ink-soft first-letter:uppercase">
             {roles.join(', ')}
-          </p>
-        </div>
-        <button
-          type="button"
-          aria-label="Sign out"
-          title="Sign out"
-          className="icon-button hover:bg-desk-deep!"
-          onClick={() => logout.mutate()}
-        >
-          <LogOut size={17} aria-hidden />
+          </span>
+        </p>
+        <button type="button" className="button button-quiet px-0!" onClick={() => logout.mutate()}>
+          Sign out
         </button>
       </div>
     </header>
@@ -148,16 +129,12 @@ function Item({
     <NavLink
       to={to}
       end={to === '/'}
-      className="group relative flex min-w-14 flex-col items-center gap-0.5 rounded-control px-1.5 py-1 text-[0.69rem] font-medium text-ink-soft no-underline hover:no-underline aria-[current=page]:text-stamp md:flex-row md:gap-3 md:px-3 md:py-2 md:text-[0.9375rem] md:text-ink md:hover:bg-desk-deep/60 md:aria-[current=page]:bg-desk-deep md:aria-[current=page]:text-ink"
+      className="relative flex min-h-14 min-w-13 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent px-1 text-tiny text-ink-soft no-underline hover:text-ink hover:no-underline aria-[current=page]:border-marker aria-[current=page]:text-ink md:min-h-11 md:min-w-0 md:flex-row md:gap-1.5 md:border-t-0 md:border-b-2 md:px-0 md:text-[1.0625rem]"
     >
-      <Icon
-        strokeWidth={1.9}
-        aria-hidden
-        className="size-5.5 md:size-4.5 md:text-ink-soft md:group-aria-[current=page]:text-stamp"
-      />
-      <span className="md:flex-1">{label}</span>
+      <Icon strokeWidth={1.7} aria-hidden className="size-5 md:hidden" />
+      <span>{label}</span>
       {badge && (
-        <span className="min-w-5 rounded-full bg-person px-1.5 text-center text-tiny leading-5 font-semibold text-sheet max-md:absolute max-md:-top-0.5 max-md:left-1/2 max-md:ml-1">
+        <span className="text-ink max-md:absolute max-md:top-0.5 max-md:left-1/2 max-md:ml-3.5">
           {badge}
           <span className="sr-only"> waiting for you</span>
         </span>

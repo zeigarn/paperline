@@ -167,7 +167,7 @@ function Slip({
               type="button"
               aria-current={step.node_id === selected ? 'step' : undefined}
               onClick={() => select(step.node_id)}
-              className={`grid w-full cursor-pointer grid-cols-[1.5rem_1fr_auto] gap-x-3 rounded-xl px-3 py-3 text-left hover:bg-well aria-[current=step]:bg-stamp-pale ${isQuiet(step) ? 'text-ink-soft' : ''}`}
+              className={`grid w-full cursor-pointer grid-cols-[1.5rem_1fr_auto] gap-x-3 rounded-control px-3 py-3 text-left hover:bg-well aria-[current=step]:bg-fill ${isQuiet(step) ? 'text-ink-soft' : ''}`}
             >
               <span className="grid h-5.5 place-items-center">
                 <StatusIcon status={step.status} size={20} />
@@ -202,7 +202,7 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
   if (typeof text === 'string') delete output.text
 
   return (
-    <section aria-label={step.name} className="min-w-0 lg:border-l lg:border-rule lg:pl-10">
+    <section aria-label={step.name} className="paper min-w-0 px-4 py-5 sm:px-8 sm:py-7">
       <div className="mb-5 flex gap-3.5">
         <KindIcon type={step.type} size={44} />
         <div>
@@ -257,11 +257,11 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
 export function DocumentText({ text }: { text: string }) {
   return (
     <details className="mt-3">
-      <summary className="font-medium text-stamp">Show the text</summary>
+      <summary className="font-medium">Show the text</summary>
       <pre
         tabIndex={0}
         aria-label="Text of the document"
-        className="panel mt-3 max-h-96 overflow-auto p-5 font-sans whitespace-pre-wrap"
+        className="panel mt-3 max-h-96 overflow-auto p-5 font-document text-small whitespace-pre-wrap"
       >
         {text}
       </pre>
@@ -356,7 +356,7 @@ function Log({ run, names }: { run: Run; names: Map<string, string> }) {
       className="mt-12 border-t border-rule pt-5"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="text-[1.25rem] font-semibold tracking-[-0.014em]">Execution log</summary>
+      <summary className="text-[1.5rem] tracking-[-0.014em]">Execution log</summary>
       {open && <LogTable run={run} names={names} />}
     </details>
   )
@@ -367,7 +367,7 @@ function LogTable({ run, names }: { run: Run; names: Map<string, string> }) {
   if (events.isPending) return <Loading what="the log" />
   if (events.isError) return <ErrorNote error={events.error} />
   return (
-    <div className="-mx-3 mt-3 overflow-x-auto">
+    <div className="paper mt-4 overflow-x-auto px-4 py-3 sm:px-6">
       <table className="table text-small">
         <thead>
           <tr>

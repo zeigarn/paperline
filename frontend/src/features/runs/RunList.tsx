@@ -4,7 +4,7 @@ import { useRuns } from '../../api/queries'
 import type { RunStatus } from '../../api/queries'
 import { durationBetween } from '../../format'
 import { Status, lookOf } from '../../ui/Status'
-import { Choice, Empty, ErrorNote, Loading, MoreButton, PageHead, Time } from '../../ui/kit'
+import { Choice, Empty, ErrorNote, Loading, MoreButton, PageHead, Paper, Time } from '../../ui/kit'
 
 const FILTERS: RunStatus[] = ['running', 'waiting', 'succeeded', 'failed', 'cancelled']
 
@@ -45,7 +45,9 @@ export function RunList() {
               )}
             </Empty>
           ) : (
-            <RunTable runs={items} />
+            <Paper>
+              <RunTable runs={items} />
+            </Paper>
           )}
         </>
       )}

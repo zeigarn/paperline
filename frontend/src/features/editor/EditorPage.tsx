@@ -196,18 +196,18 @@ function Editor({
   return (
     <div
       data-full-screen
-      className="flex min-h-[calc(100dvh-3.75rem)] flex-col pb-20 md:pb-0 lg:h-[calc(100dvh-1.25rem)] lg:min-h-0 lg:overflow-hidden lg:rounded-sheet"
+      className="mt-3 flex min-h-[calc(100dvh-4.5rem)] flex-col pb-20 md:pb-0 lg:h-[calc(100dvh-4.5rem)] lg:min-h-0 lg:overflow-hidden"
     >
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 md:px-5">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 md:px-8 xl:px-12">
         <Link
           to={`/workflows/${workflow.id}`}
           aria-label="Back to the workflow"
-          className="icon-button bg-fill"
+          className="icon-button -ml-2"
         >
           <ArrowLeft size={18} aria-hidden />
         </Link>
         <div className="min-w-56 flex-1">
-          <h1 className="text-[1.25rem] leading-snug tracking-[-0.014em] wrap-anywhere">
+          <h1 className="text-[1.625rem] leading-snug tracking-[-0.016em] wrap-anywhere">
             {workflow.name}
           </h1>
           <p role="status" className="text-small text-ink-soft">
@@ -253,11 +253,11 @@ function Editor({
           The workflow cannot be checked right now. {messageOf(checkError)}
         </p>
       )}
-      <div className="grid min-h-0 flex-1 border-t border-rule lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[13.5rem_minmax(0,1fr)_25rem]">
-        <div className="hidden overflow-y-auto px-3 py-4 xl:block">
+      <div className="grid min-h-0 flex-1 border-t border-rule lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[15.5rem_minmax(0,1fr)_26rem]">
+        <div className="hidden overflow-y-auto py-4 pr-3 pl-10 xl:block">
           <Palette add={add} hasTrigger={hasTrigger} />
         </div>
-        <div className="relative flex min-h-0 min-w-0 flex-col bg-well">
+        <div className="relative flex min-h-0 min-w-0 flex-col bg-desk-deep">
           <div className="z-10 flex items-center gap-2 p-3 *:pointer-events-auto lg:pointer-events-none lg:absolute lg:top-0 lg:left-0">
             <Choice
               label="View"
@@ -314,7 +314,7 @@ function Editor({
             )}
           </div>
         </div>
-        <aside aria-label="Details" className="min-h-0 bg-sheet lg:overflow-y-auto">
+        <aside aria-label="Details" className="paper min-h-0 lg:overflow-y-auto">
           {node ? (
             <StepPanel
               key={node.id}
@@ -425,7 +425,7 @@ function StepList({
               type="button"
               aria-pressed={node.id === chosen}
               onClick={() => choose(node.id)}
-              className="flex w-full cursor-pointer gap-3.5 rounded-panel bg-sheet px-4 py-3.5 text-left aria-pressed:shadow-[inset_0_0_0_2px_var(--color-stamp)]"
+              className="flex w-full cursor-pointer paper gap-3.5 px-4 py-3.5 text-left aria-pressed:shadow-[inset_0_0_0_2px_var(--color-stamp)]"
             >
               <KindIcon type={node.type} size={36} />
               <span className="min-w-0 flex-1">

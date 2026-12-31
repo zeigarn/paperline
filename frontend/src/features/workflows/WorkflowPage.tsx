@@ -14,6 +14,7 @@ import {
   Loading,
   MoreButton,
   PageHead,
+  Paper,
   Time,
 } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
@@ -71,9 +72,9 @@ function WorkflowView({ workflow }: { workflow: Workflow }) {
           {workflow.archived && '. This workflow is archived and cannot be started.'}
         </p>
       </PageHead>
-      <div className="grid items-start gap-x-14 gap-y-10 xl:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid items-start gap-x-14 gap-y-10 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="runs-title" className="min-w-0">
-          <h2 id="runs-title" className="mb-2">
+          <h2 id="runs-title" className="mb-4">
             Runs
           </h2>
           {runs.isPending ? (
@@ -85,7 +86,9 @@ function WorkflowView({ workflow }: { workflow: Workflow }) {
               {items.length === 0 ? (
                 <Empty title="This workflow has not run yet" />
               ) : (
-                <RunTable runs={items} showWorkflow={false} />
+                <Paper>
+                  <RunTable runs={items} showWorkflow={false} />
+                </Paper>
               )}
             </>
           )}
@@ -132,7 +135,7 @@ function Versions({
                   type="button"
                   aria-pressed={version.version_number === chosen}
                   onClick={() => choose(version.version_number)}
-                  className="w-full cursor-pointer rounded-xl px-3 py-2.5 text-left hover:bg-well aria-pressed:bg-stamp-pale"
+                  className="w-full cursor-pointer border-l-2 border-transparent px-3 py-2 text-left hover:bg-well aria-pressed:border-current"
                 >
                   <span className="font-medium">Version {version.version_number}</span>
                   <span className="block text-small text-ink-soft">

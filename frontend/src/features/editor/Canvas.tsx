@@ -160,7 +160,7 @@ export function Canvas({ graph, selected, problems, select, change, add }: Props
           'Press Enter to select the connection, Delete to remove it.',
       }}
     >
-      <Background gap={22} size={1.5} color="var(--color-fill-deep)" />
+      <Background gap={22} size={1.5} color="var(--color-rule)" />
       <Controls showInteractive={false} />
     </ReactFlow>
   )
@@ -169,12 +169,12 @@ export function Canvas({ graph, selected, problems, select, change, add }: Props
 function Step({ data: { step, problem }, selected }: NodeProps<StepNode>) {
   const ports = portsOf(step)
   const edge = selected
-    ? 'shadow-[0_0_0_2.5px_var(--color-stamp),var(--shadow-float)]'
+    ? 'shadow-[0_0_0_3px_#f3f6f1,var(--shadow-float)]!'
     : problem === 'error'
-      ? 'shadow-[0_0_0_2px_var(--color-bad)]'
-      : 'shadow-[0_0_0_1px_var(--color-rule),0_2px_8px_-2px_rgb(10_20_15/0.12)]'
+      ? 'shadow-[0_0_0_2.5px_#ffb5a5]!'
+      : ''
   return (
-    <div className={`w-max max-w-none min-w-62 rounded-[0.9rem] bg-sheet ${edge}`}>
+    <div className={`w-max max-w-none min-w-62 paper ${edge}`}>
       {!isTrigger(step.type) && <Handle type="target" position={Position.Top} />}
       <div className="flex w-62 items-center gap-3 p-3">
         <KindIcon type={step.type} size={34} />

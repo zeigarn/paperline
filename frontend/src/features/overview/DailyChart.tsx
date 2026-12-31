@@ -44,7 +44,7 @@ export function DailyChart({ days }: { days: Day[] }) {
       <ul className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-small text-ink-soft">
         {shown.map(({ key, label, color }) => (
           <li key={key} className="flex items-center gap-2">
-            <span aria-hidden className={`size-2.5 rounded-[3px] ${color}`} />
+            <span aria-hidden className={`size-2.5 ${color}`} />
             {label}
           </li>
         ))}
@@ -89,14 +89,14 @@ export function DailyChart({ days }: { days: Day[] }) {
                 key={item.day}
                 onPointerEnter={() => setActive(index)}
                 onPointerDown={() => setActive(index)}
-                className={`flex h-full min-w-0 flex-1 flex-col-reverse items-center rounded-t-md px-px ${index === active ? 'bg-well' : ''}`}
+                className={`flex h-full min-w-0 flex-1 flex-col-reverse items-center px-px ${index === active ? 'bg-well' : ''}`}
               >
                 {SERIES.map(({ key, color }) =>
                   item[key] > 0 ? (
                     <span
                       key={key}
                       style={{ height: `${(item[key] / top) * 100}%` }}
-                      className="flex w-full max-w-6 shrink-0 flex-col not-last:pt-0.5 last:*:rounded-t-[4px]"
+                      className="flex w-full max-w-6 shrink-0 flex-col not-last:pt-0.5 "
                     >
                       <span className={`block grow ${color}`} />
                     </span>
@@ -135,7 +135,7 @@ export function DailyChart({ days }: { days: Day[] }) {
             {[...SERIES].reverse().map(({ key, label, color }) =>
               day[key] > 0 ? (
                 <p key={key} className="flex items-center gap-2">
-                  <span className={`size-2.5 rounded-[3px] ${color}`} />
+                  <span className={`size-2.5 ${color}`} />
                   <span className="flex-1 text-ink-soft">{label}</span>
                   <span className="font-medium tabular-nums">{day[key]}</span>
                 </p>

@@ -12,7 +12,7 @@ import {
 } from '../../api/queries'
 import type { Period } from '../../api/queries'
 import { count, formatDuration } from '../../format'
-import { Choice, Empty, ErrorNote, Loading, PageHead } from '../../ui/kit'
+import { Choice, Empty, ErrorNote, Loading, PageHead, Paper } from '../../ui/kit'
 import { RunTable } from '../runs/RunList'
 import { DailyChart, DailyTable } from './DailyChart'
 
@@ -36,7 +36,7 @@ export function Overview() {
   return (
     <>
       <Headline now={overview.data?.now} />
-      <div className="mb-10 flex flex-wrap items-center gap-3">
+      <div className="mb-9 flex flex-wrap items-center gap-x-8 gap-y-3">
         <Choice
           label="Period"
           value={days}
@@ -63,7 +63,7 @@ export function Overview() {
         <ErrorNote error={overview.error} retry={() => void overview.refetch()} />
       ) : (
         <div
-          className={`space-y-14 transition-opacity ${overview.isPlaceholderData ? 'opacity-50' : ''}`}
+          className={`space-y-10 transition-opacity ${overview.isPlaceholderData ? 'opacity-50' : ''}`}
         >
           <Numbers overview={overview.data} days={Number(days)} />
           <Steps period={period} />
@@ -145,7 +145,7 @@ function Numbers({ overview, days }: { overview: Schemas['Overview']; days: numb
             : 'Nothing was decided yet'}
         </Figure>
       </dl>
-      <section aria-labelledby="daily">
+      <section aria-labelledby="daily" className="paper px-4 py-4 sm:px-7 sm:py-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="daily">Runs per day</h2>
           <Choice
@@ -176,9 +176,9 @@ const slowest = ({ p95_seconds }: Schemas['Durations']) =>
 
 function Figure({ name, value, children }: { name: string; value: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col border-t-2 border-ink pt-3">
-      <dt className="font-medium">{name}</dt>
-      <dd className="mt-1.5 text-[1.75rem] leading-tight whitespace-nowrap sm:text-[2.25rem] font-semibold tracking-[-0.03em]">
+    <div className="flex flex-col ">
+      <dt className="text-ink-soft">{name}</dt>
+      <dd className="text-[2rem] leading-tight whitespace-nowrap tracking-[-0.024em] sm:text-[3rem]">
         {value}
       </dd>
       <dd className="mt-1 text-small text-ink-soft">{children}</dd>
@@ -194,7 +194,7 @@ function Steps({ period }: { period: Period }) {
   if (steps.isError) return <ErrorNote error={steps.error} />
   if (!steps.data || steps.data.length === 0) return null
   return (
-    <section aria-labelledby="steps">
+    <section aria-labelledby="steps" className="paper px-4 py-4 sm:px-7 sm:py-6">
       <h2 id="steps">Steps</h2>
       <p className="mb-3 text-ink-soft">Those that failed most often come first.</p>
       <div
@@ -264,11 +264,13 @@ function Latest({ workflow }: { workflow: string | undefined }) {
   if (items.length === 0) return null
   return (
     <section aria-labelledby="latest">
-      <div className="mb-2 flex items-baseline justify-between gap-4">
+      <div className="mb-4 flex items-baseline justify-between gap-4">
         <h2 id="latest">Latest runs</h2>
         <Link to="/runs">See all runs</Link>
       </div>
-      <RunTable runs={items} />
+      <Paper>
+        <RunTable runs={items} />
+      </Paper>
     </section>
   )
 }
