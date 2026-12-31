@@ -6,7 +6,7 @@ import os
 import random
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Set
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
@@ -19,8 +19,9 @@ from sqlalchemy.exc import DBAPIError
 
 from paperline.domain.graph import Graph
 from paperline.domain.node_types import NODE_TYPES, SendWebhook
+from paperline.domain.references import Ref
 from paperline.domain.retry import Failure
-from paperline.domain.trust import steps_of, unapproved
+from paperline.domain.trust import NeededApprovals, steps_of
 from paperline.engine.queue import Claim, claim_next, finish, recover_lost, renew
 from paperline.engine.results import (
     AiCallLog,
@@ -128,7 +129,14 @@ def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> No
         stored = session.get(StoredDocument, run.document_id) if run.document_id else None
         config = NODE_TYPES[claim.node_type].config.model_validate(node.config)
         destination = None
+        needed_approvals: dict[str, Set[str]] = {}
         if isinstance(config, SendWebhook):
+            needed = NeededApprovals(steps_of(graph))
+            needed_approvals = {
+                key: needed.of(value)
+                for key, value in config.data.items()
+                if isinstance(value, Ref)
+            }
             found = session.get(WebhookDestination, config.destination_id)
             if found is not None and found.is_active:
                 destination = Destination(found.name, found.url, found.secret_name)
@@ -160,7 +168,7 @@ def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> No
             node_id: {field["key"]: field["value"] for field in json.loads(payload)["fields"]}
             for node_id, payload in decided
         },
-        unapproved=unapproved(steps_of(graph)) if destination else frozenset(),
+        needed_approvals=needed_approvals,
     )
 
 

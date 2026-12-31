@@ -203,6 +203,28 @@ class TestAiNeedsApproval:
         )  # fmt: skip
         assert set(errors(value)) == {"SENDS_UNSEEN_VALUE"}
 
+    @pytest.mark.parametrize("path", ["check.summary", "route.case"])
+    @pytest.mark.parametrize("also_approved", [True, False])
+    def test_a_rule_that_looks_at_a_rejected_value_does_not_make_it_approved(
+        self, path: str, also_approved: bool
+    ) -> None:
+        rule = {"kind": "decimal_range", "field": ref("approve.values.total"), "maximum": 0}
+        nodes = {
+            "start": START, "read": READ, "extract": EXTRACT, "approve": APPROVAL,
+            "check": ("validate", {"rules": [rule]}), "route": branch("check.passed", 0),
+            "send": ("webhook.send", {"destination_id": DESTINATION, "data": {"note": ref(path)}}),
+        }  # fmt: skip
+        edges = [
+            "start.out > read", "read.out > extract", "extract.out > approve",
+            "check.valid > route", "check.invalid > route",
+            "route.high > send", "route.else > send",
+        ]  # fmt: skip
+        after_no = "approve.rejected > check"
+        after_yes = "approve.approved > check"
+        value = graph(nodes, *edges, after_no, *([after_yes] if also_approved else []))
+        assert set(errors(value)) == {"SENDS_REJECTED_VALUE"}
+        assert errors(graph(nodes, *edges, after_yes)) == {}
+
     def test_a_check_of_the_start_values_can_be_sent(self) -> None:
         rule = {"kind": "decimal_range", "field": ref("start.amount"), "maximum": 0}
         value = graph(

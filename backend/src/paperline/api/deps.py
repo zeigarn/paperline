@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from typing import Annotated, Any, cast
+from uuid import UUID
 
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
@@ -44,6 +45,16 @@ def signed_in(request: Request, db: Db) -> User:
 
 
 CurrentUser = Annotated[User, Depends(signed_in)]
+
+
+def signed_in_id(request: Request, factory: Factory) -> UUID:
+    """For a route that needs transactions of its own. A request that holds one connection while it
+    waits for a second one could use up all of them, together with a few others."""
+    with factory.begin() as db:
+        return signed_in(request, db).id
+
+
+CurrentUserId = Annotated[UUID, Depends(signed_in_id)]
 
 
 def allow(permission: Permission) -> Any:

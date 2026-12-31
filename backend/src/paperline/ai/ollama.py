@@ -30,6 +30,8 @@ class OllamaProvider:
         self.model = model
         self._context_tokens = context_tokens
         self._url = url
+        # For messages, which everybody can read: without a user name and a password.
+        self._shown_url = str(httpx.URL(url).copy_with(userinfo=b""))
 
     def _client(self, seconds: float) -> httpx.Client:
         """For one request that takes at most `seconds`, however slowly the answer arrives."""
@@ -95,7 +97,7 @@ class OllamaProvider:
         return ProviderStatus(False, self._missing())
 
     def _unreachable(self) -> str:
-        return f"Ollama cannot be reached at {self._url}. Is it running?"
+        return f"Ollama cannot be reached at {self._shown_url}. Is it running?"
 
     def _missing(self) -> str:
         return f"The model {self.model} is not installed. Run: ollama pull {self.model}"

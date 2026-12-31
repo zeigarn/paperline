@@ -5,7 +5,15 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import func, select
 
-from paperline.api.deps import SESSION_COOKIE, AppSettings, CurrentUser, Db, Factory
+from paperline.api.deps import (
+    SESSION_COOKIE,
+    AppSettings,
+    CurrentUser,
+    CurrentUserId,
+    Db,
+    Factory,
+    signed_in,
+)
 from paperline.api.errors import ApiError
 from paperline.api.schemas import Body, Email
 from paperline.persistence.audit import audit
@@ -14,7 +22,7 @@ from paperline.persistence.models import User
 from paperline.security.passwords import LONGEST, SHORTEST, hash_password, verify_password
 from paperline.security.permissions import permissions_of
 from paperline.security.sessions import close_all_sessions, close_session, open_session
-from paperline.security.throttle import count_attempt, forget_failures
+from paperline.security.throttle import count_attempt, forget_failures, forget_old_attempts
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -56,6 +64,7 @@ def _count(factory: SessionFactory, *attempts: tuple[str, str]) -> None:
         wait = next(
             (wait for kind, value in attempts if (wait := count_attempt(db, kind, value))), 0
         )
+        forget_old_attempts(db)
     if wait:
         raise ApiError(
             429,
@@ -74,13 +83,14 @@ def login(
     _count(factory, ("address", address), ("account", body.email))
 
     with factory.begin() as db:
-        # Locked, so that a new password cannot be set between this check and the new session,
-        # which would then survive the change.
-        user = db.scalar(
-            select(User).where(func.lower(User.email) == body.email).with_for_update(key_share=True)
-        )
-        correct = verify_password(body.password, user.password_hash if user else None)
-        if user is None or not correct or not user.is_active:
+        user = db.scalar(select(User).where(func.lower(User.email) == body.email))
+        checked = user.password_hash if user else None
+        correct = verify_password(body.password, checked)
+        if user is not None and correct:
+            # A new password can have been set during the check. The session would survive this, so
+            # look again and hold the row. Not earlier: waiting would show that the account exists.
+            db.refresh(user, with_for_update={"key_share": True})
+        if user is None or not correct or user.password_hash != checked or not user.is_active:
             raise ApiError(401, "WRONG_CREDENTIALS", "The email or the password is wrong.")
         forget_failures(db, "account", body.email)
         token = open_session(db, user.id, settings.session_hours)
@@ -113,15 +123,17 @@ def me(user: CurrentUser) -> Me:
 
 @router.post("/password", status_code=204)
 def change_password(
-    body: PasswordChange, request: Request, user: CurrentUser, db: Db, factory: Factory
+    body: PasswordChange, request: Request, user_id: CurrentUserId, factory: Factory
 ) -> None:
     """Ends all other sessions of the user."""
     # Somebody at an unlocked computer must not be able to guess the password either.
-    _count(factory, ("person", str(user.id)))
-    db.refresh(user, with_for_update={"key_share": True})
-    if not verify_password(body.current_password, user.password_hash):
-        raise ApiError(403, "WRONG_PASSWORD", "The current password is wrong.")
-    forget_failures(db, "person", str(user.id))
-    user.password_hash = hash_password(body.new_password)
-    close_all_sessions(db, user.id, except_token=request.cookies[SESSION_COOKIE])
-    audit(db, user.id, "user.password_changed", "user", user.id)
+    _count(factory, ("person", str(user_id)))
+    with factory.begin() as db:
+        user = signed_in(request, db)
+        db.refresh(user, with_for_update={"key_share": True})
+        if not verify_password(body.current_password, user.password_hash):
+            raise ApiError(403, "WRONG_PASSWORD", "The current password is wrong.")
+        forget_failures(db, "person", str(user_id))
+        user.password_hash = hash_password(body.new_password)
+        close_all_sessions(db, user.id, except_token=request.cookies[SESSION_COOKIE])
+        audit(db, user.id, "user.password_changed", "user", user.id)

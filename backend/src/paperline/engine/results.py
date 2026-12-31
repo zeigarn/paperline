@@ -73,8 +73,8 @@ class NodeContext:
     destination: Destination | None = None
     # The payload of every approval in this run that a person approved, by the ID of the node.
     approved: Mapping[str, Mapping[str, JsonValue]] = field(default_factory=dict)
-    # Nodes whose results can contain something that a document or a model said.
-    unapproved: Set[str] = frozenset()
+    # The approvals that each value of a webhook needs, by its key.
+    needed_approvals: Mapping[str, Set[str]] = field(default_factory=dict)
     started: float = field(default_factory=time.monotonic)
     # Handlers add an entry for every request to a model, also for the failed ones.
     ai_calls: list[AiCallLog] = field(default_factory=list)

@@ -118,7 +118,7 @@ def _approved_data(context: NodeContext, config: SendWebhook) -> dict[str, JsonV
     for key, value in config.data.items():
         if not isinstance(value, Ref):
             continue
-        if value.node_id in context.unapproved:
+        if not context.needed_approvals.get(key, frozenset()) <= context.approved.keys():
             raise NodeFailed("NOT_APPROVED", f"“{key}” was not approved, so it is not sent.")
         if not value.path.startswith("values."):
             continue
@@ -152,7 +152,7 @@ def _retry_after(value: str | None) -> float | None:
         return float(value)
     try:
         date = parsedate_to_datetime(value)
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
     if date.tzinfo is None:  # written as "-0000", which means UTC
         date = date.replace(tzinfo=UTC)

@@ -33,10 +33,15 @@ Conditions are data and not code. There is no expression language and no `eval`.
   the graph. If a webhook can still be reached from a model, the workflow is refused.
 - **A webhook uses a result that can contain something from a model or a document**, and not the
   values of an approval. This includes rules and branches that look at such a result: the message
-  "98765.43 is too high" repeats what the model said. A value that a person typed at the start can be
-  sent.
-- A webhook sends values of an approval, but could also run without it. One live connection starts a
+  "98765.43 is too high" repeats what the model said. Values that a person typed at the start and the
+  name of the uploaded file can be sent.
+- A webhook sends values of an approval, or a result that repeats them, but could also run without this
+  approval. One live connection starts a
   step, so a second way to the webhook would start it after a rejection too.
+
+Text that is written in the workflow itself can be sent on every way that begins with an approval, also
+after "rejected". So a receiver can learn which way a run took.
+
 - More than 50 steps or 100 connections.
 
 ## States of a step
@@ -146,6 +151,6 @@ from this stored text, not from the results of the steps.
 | A late result is discarded | [`test_engine_races.py`](../backend/tests/integration/test_engine_races.py) |
 | A step that hangs ends the worker | [`test_engine_races.py`](../backend/tests/integration/test_engine_races.py) |
 | A slow server cannot hold a worker | [`test_deadline.py`](../backend/tests/test_deadline.py) |
-| No value of a model reaches a webhook without a person | [`test_validation.py`](../backend/tests/domain/test_validation.py), [`test_webhook_node.py`](../backend/tests/test_webhook_node.py) |
+| No value of a model reaches a webhook without a person | [`test_trust.py`](../backend/tests/domain/test_trust.py), random workflows, and [`test_webhook_node.py`](../backend/tests/test_webhook_node.py) |
 | Twenty identical requests create one run | [`test_engine.py`](../backend/tests/integration/test_engine.py) |
 | Everything survives a stop of all containers, also of the database | [`check-restart.sh`](../deploy/check-restart.sh), in CI |

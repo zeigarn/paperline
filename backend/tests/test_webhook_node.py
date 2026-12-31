@@ -14,6 +14,7 @@ import pytest
 
 from paperline.domain.node_types import SendWebhook
 from paperline.domain.retry import Failure
+from paperline.domain.trust import NO_APPROVAL
 from paperline.engine.results import Destination, NodeContext, NodeFailed
 from paperline.nodes.webhook import WebhookSender
 from paperline.receiver import Receiver
@@ -144,9 +145,10 @@ def test_the_receiver_can_ask_for_a_pause(
     assert least <= seconds <= most
 
 
-def test_an_unreadable_pause_is_ignored(odd_server: tuple[str, list[Reply]]) -> None:
+@pytest.mark.parametrize("header", ["later", "Fri, 01 Jan 99999999999 00:00:00 GMT"])
+def test_an_unreadable_pause_is_ignored(odd_server: tuple[str, list[Reply]], header: str) -> None:
     address, replies = odd_server
-    replies.append(reply(503, Retry_After="later"))
+    replies.append(reply(503, Retry_After=header))
     assert failure_of(sender(address), context(address)).retry_after_seconds is None
 
 
@@ -167,13 +169,18 @@ def test_nothing_is_sent_without_an_approval(receiver: Receiver) -> None:
     assert receiver.messages == {}
 
 
-def test_a_result_that_can_repeat_a_model_is_refused_at_the_last_moment(receiver: Receiver) -> None:
+@pytest.mark.parametrize("needed", [{NO_APPROVAL}, {"second"}, {"approve", "second"}])
+def test_a_result_that_can_repeat_a_model_is_refused_at_the_last_moment(
+    receiver: Receiver, needed: set[str]
+) -> None:
     address = f"127.0.0.1:{receiver.server_port}"
     config = SendWebhook.model_validate(
         {"destination_id": DESTINATION, "data": {"note": ref("check.summary")}}
     )
     value = replace(
-        context(address, outputs={"check": {"summary": "98765.43"}}, unapproved={"check"}),
+        context(
+            address, outputs={"check": {"summary": "98765.43"}}, needed_approvals={"note": needed}
+        ),
         config=config,
     )
     assert failure_of(sender(address), value).code == "NOT_APPROVED"
