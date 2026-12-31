@@ -30,7 +30,7 @@ From the CI run of 31 December 2026 on Ubuntu, with Python 3.12, PostgreSQL 18 a
 | Tests | Result |
 | --- | --- |
 | Backend | 405 passed. Coverage with branches: 92 % |
-| Interface | 66 passed |
+| Interface | 82 passed |
 | Browser, with three workers | 59 passed |
 | Restart | 2 requests for the interrupted webhook, 1 message, nothing lost |
 | Backup | Everything back after deleting all data |
@@ -92,3 +92,5 @@ reader or by people who need one.
 - A real invoice, or a document in another language than English.
 - Many people at the same time, and a database with millions of runs.
 - Other browsers than Chromium.
+- Docker on macOS. Without Docker, PDF files cannot be read there: `setrlimit` for `RLIMIT_AS` fails
+  with "current limit exceeds maximum limit", and the message wrongly says that the file is damaged.

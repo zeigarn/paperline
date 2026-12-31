@@ -135,6 +135,9 @@ without reading [what is missing](docs/security.md#what-is-missing-for-real-use)
 - no loops, no schedules and no incoming webhooks
 - no correction of a value during an approval, only yes or no
 - no separate areas for several teams or customers
+- no warning if the same document is uploaded and approved a second time
+- no reading of PDF files if the backend runs directly on macOS, without Docker. Every PDF is then
+  reported as damaged, because macOS refuses the memory limit of the reader
 - only small synthetic documents in its tests, all in English
 
 ## Documentation
