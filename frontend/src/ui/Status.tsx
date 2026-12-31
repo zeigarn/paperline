@@ -24,6 +24,8 @@ const LOOKS: Record<string, Look> = {
   skipped: { label: 'Skipped', icon: ArrowDown, color: QUIET },
   cancelled: { label: 'Cancelled', icon: Minus, color: QUIET },
   lease_expired: { label: 'Worker lost', icon: X, color: PROBLEM },
+  unmet: { label: 'Did not pass', icon: X, color: PROBLEM },
+  unreached: { label: 'Not reached', color: EMPTY },
   approved: { label: 'Approved', icon: Check, color: DONE },
   rejected: { label: 'Rejected', icon: X, color: PROBLEM },
 }
@@ -31,6 +33,26 @@ const LOOKS: Record<string, Look> = {
 const UNKNOWN: Look = { label: 'Unknown', color: EMPTY }
 
 export const lookOf = (status: string) => LOOKS[status] ?? UNKNOWN
+
+/**
+ * What a step means for a person. For the engine a step has succeeded when it did its work, also if
+ * its work was to find a wrong amount or to record a "no".
+ */
+export function outcomeOf(step: {
+  status: string
+  type: string
+  started_at: string | null
+  taken_port: string | null
+  output: Record<string, unknown> | null
+}): string {
+  if (step.status === 'cancelled' && !step.started_at) return 'unreached'
+  if (step.status !== 'succeeded') return step.status
+  if (step.type === 'approval') return step.taken_port === 'rejected' ? 'rejected' : 'approved'
+  return step.output?.passed === false ? 'unmet' : 'succeeded'
+}
+
+/** A run that has ended without an error. It may have ended with a "no". */
+export const RUN_LABELS: Record<string, string> = { succeeded: 'Finished' }
 
 export function StatusIcon({ status, size = 18 }: { status: string; size?: number }) {
   const { icon: Icon, color, turning } = lookOf(status)

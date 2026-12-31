@@ -6,7 +6,7 @@ type Day = Schemas['Day']
 
 /** From the baseline up. Failures are on top, where the eye finds them. */
 const SERIES = [
-  { key: 'succeeded', label: 'Succeeded', color: 'bg-chart-done' },
+  { key: 'succeeded', label: 'Finished', color: 'bg-chart-done' },
   { key: 'open', label: 'Not finished', color: 'bg-chart-open' },
   { key: 'cancelled', label: 'Cancelled', color: 'bg-chart-cancelled' },
   { key: 'failed', label: 'Failed', color: 'bg-chart-failed' },

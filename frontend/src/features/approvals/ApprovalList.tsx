@@ -13,7 +13,9 @@ export function ApprovalList() {
   return (
     <>
       <PageHead title="Approvals">
-        Workflows that wait for a decision. The oldest request comes first.
+        {state === 'pending'
+          ? 'Workflows that wait for a decision. The oldest request comes first.'
+          : 'What was decided, by whom and when.'}
       </PageHead>
       <div className="mb-5">
         <Choice

@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { humanise } from '../format'
 
@@ -82,10 +83,16 @@ export function Values({
   values,
   labels = {},
   proposed,
+  wrong,
+  dense = false,
 }: {
   values: Record<string, unknown>
   labels?: Record<string, string>
   proposed?: (key: string) => boolean
+  /** What a rule has found to be wrong. */
+  wrong?: (key: string) => boolean
+  /** Many values that are read at once. */
+  dense?: boolean
 }) {
   const entries = Object.entries(values)
   if (entries.length === 0) return <p className="text-ink-soft">This step has no result.</p>
@@ -93,9 +100,20 @@ export function Values({
     <dl className="grid grid-cols-1 sm:grid-cols-[minmax(8rem,11rem)_1fr]">
       {entries.map(([key, value], index) => (
         <div key={key} data-value={key} className="group contents">
-          <dt className="pt-2.5 pr-4 text-ink-soft sm:pb-2.5">{labels[key] ?? humanise(key)}</dt>
-          <dd className="min-w-0 pb-2.5 text-[1.1875rem] leading-snug sm:pt-2">
-            <Value value={value} turn={proposed?.(key) ? index : undefined} />
+          <dt className={`pr-4 text-ink-soft ${dense ? 'pt-1.5 sm:pb-1' : 'pt-2.5 sm:pb-2.5'}`}>
+            {labels[key] ?? humanise(key)}
+          </dt>
+          <dd
+            className={`min-w-0 font-document text-[1.0625rem] leading-snug tabular-nums ${dense ? 'pb-1.5 sm:pt-1.5 sm:pb-1' : 'pb-2.5 sm:pt-2.5'}`}
+          >
+            {wrong?.(key) ? (
+              <span className="flex gap-2 font-semibold text-bad">
+                <TriangleAlert size={18} className="mt-0.5 shrink-0" aria-label="Not passed" />
+                <Value value={value} />
+              </span>
+            ) : (
+              <Value value={value} turn={proposed?.(key) ? index : undefined} />
+            )}
           </dd>
         </div>
       ))}

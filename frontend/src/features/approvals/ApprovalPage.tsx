@@ -26,6 +26,10 @@ export function ApprovalPage() {
   return <ApprovalView approval={approval.data} reload={() => void approval.refetch()} />
 }
 
+/** The step "Check rules" answers with this sentence, or with everything that is wrong. */
+const isFailedCheck = ({ key, value }: Approval['fields'][number]) =>
+  /check/i.test(key) && typeof value === 'string' && value !== 'All checks passed.'
+
 const isPdf = (document: Schemas['DocumentOut']) => document.media_type === 'application/pdf'
 
 function ApprovalView({ approval, reload }: { approval: Approval; reload: () => void }) {
@@ -37,6 +41,7 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
       ? fields.filter((field) => field.from_ai && field.value !== null).map((field) => field.key)
       : [],
   )
+  const failed = new Set(fields.filter(isFailedCheck).map((field) => field.key))
   // Browsers of phones do not show a PDF inside a page, so the text comes first there.
   const [view, setView] = useState<View>(() =>
     document && isPdf(document) && window.matchMedia('(min-width: 48rem)').matches
@@ -48,7 +53,7 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
 
   return (
     <>
-      <PageHead title={approval.step}>
+      <PageHead title={approval.step} dense>
         <p className="flex flex-wrap gap-x-5 gap-y-1">
           <span>
             {approval.workflow.name}, started by {approval.started_by.display_name},{' '}
@@ -71,37 +76,45 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
           />
         )}
         <section aria-labelledby="values" className="order-first min-w-0 xl:order-none">
-          <h2 id="values">Values to decide about</h2>
-          {approval.instructions && <p className="mt-2">{approval.instructions}</p>}
-          {proposed.size > 0 && (
-            <p className="mt-2 text-ink-soft">
-              <Marked>Marked values</Marked> are proposals of a model.
-            </p>
-          )}
-          <div className="mt-4">
+          <h2 id="values" className="xl:leading-10">
+            Values to decide about
+          </h2>
+          {approval.instructions && <p className="mt-1">{approval.instructions}</p>}
+          <p className="mt-1.5 text-small text-ink-soft">
+            {proposed.size > 0 && (
+              <>
+                <Marked>Marked values</Marked> are proposals of a model.{' '}
+              </>
+            )}
+            {linked && (
+              <span className="max-xl:hidden">Lines lead to the same words in the document. </span>
+            )}
+            {document && 'Nobody has checked whether the document itself is right.'}
+          </p>
+          <div className="mt-3">
             <Values
+              dense
               values={Object.fromEntries(fields.map((field) => [field.key, field.value]))}
               labels={Object.fromEntries(fields.map((field) => [field.key, field.label]))}
               proposed={(key) => proposed.has(key)}
+              wrong={(key) => failed.has(key)}
             />
           </div>
-          {linked && (
-            <p className="mt-3 text-small text-ink-soft max-xl:hidden">
-              A line leads to the same words in the document. It is no check: compare a bank account
-              with one that you already know. Values that are written differently have no line.
-            </p>
-          )}
-          <div className="mt-7 space-y-6">
+          <div className="mt-5 space-y-5">
             {open && approval.consequences.length > 0 && (
               <Consequences items={approval.consequences} />
             )}
-            {open && approval.can_decide && <Decide approval={approval} reload={reload} />}
             {open && !approval.can_decide && (
               <Notice tone="person">You started this run, so somebody else has to decide.</Notice>
             )}
             {!open && <Outcome approval={approval} />}
           </div>
         </section>
+        {open && approval.can_decide && (
+          <div className={`min-w-0 ${document ? 'xl:col-span-2 xl:-mt-4' : '-mt-4'}`}>
+            <Decide approval={approval} reload={reload} wide={document !== null} />
+          </div>
+        )}
         {document && linked && <Lines area={area} />}
       </div>
     </>
@@ -113,7 +126,7 @@ function Consequences({ items }: { items: Approval['consequences'] }) {
   return (
     <div>
       <h3>After the approval</h3>
-      <ul className="mt-2 space-y-2">
+      <ul className="mt-1 space-y-0.5">
         {items.map((item) => (
           <li key={item.step} className="flex gap-2.5">
             {item.kind === 'webhook' ? (
@@ -143,6 +156,9 @@ function Outcome({ approval }: { approval: Approval }) {
             by {approval.decided_by.display_name}, <Time value={approval.decided_at} />
           </span>
         )}
+        <Link to="/approvals" className="ml-auto">
+          Open requests
+        </Link>
       </p>
       {approval.comment && <p className="mt-1.5 whitespace-pre-wrap">{approval.comment}</p>}
       {approval.status === 'cancelled' && (
@@ -152,7 +168,19 @@ function Outcome({ approval }: { approval: Approval }) {
   )
 }
 
-function Decide({ approval, reload }: { approval: Approval; reload: () => void }) {
+/**
+ * Below all values, and never fixed to the window: there it would cover some of them, and nobody
+ * should approve what they have not seen. Beside a document it is one line, so both fit on a screen.
+ */
+function Decide({
+  approval,
+  reload,
+  wide,
+}: {
+  approval: Approval
+  reload: () => void
+  wide: boolean
+}) {
   const [comment, setComment] = useState('')
   const [missing, setMissing] = useState(false)
   const queries = useQueryClient()
@@ -177,10 +205,14 @@ function Decide({ approval, reload }: { approval: Approval; reload: () => void }
 
   return (
     <form
-      className="space-y-4 rounded-panel bg-desk-deep p-5 sm:p-6"
+      className={`grid gap-x-8 gap-y-3.5 rounded-panel bg-desk-deep p-5 shadow-[inset_0_0_0_1px_var(--color-rule)] ${wide ? 'xl:grid-cols-[minmax(0,1fr)_auto] xl:py-3' : ''}`}
       onSubmit={(event) => event.preventDefault()}
     >
-      {decide.isError && <ErrorNote error={decide.error} retry={stale ? reload : undefined} />}
+      {decide.isError && (
+        <div className={wide ? 'xl:col-span-2' : ''}>
+          <ErrorNote error={decide.error} retry={stale ? reload : undefined} />
+        </div>
+      )}
       <Field
         label="Comment"
         hint="Needed if you reject the request."
@@ -189,8 +221,8 @@ function Decide({ approval, reload }: { approval: Approval; reload: () => void }
         {(props) => (
           <textarea
             {...props}
-            className="input"
-            rows={2}
+            className="input field-sizing-content max-h-60 min-h-12!"
+            rows={1}
             maxLength={1000}
             value={comment}
             onChange={(event) => {
@@ -200,31 +232,33 @@ function Decide({ approval, reload }: { approval: Approval; reload: () => void }
           />
         )}
       </Field>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          tone="sign"
-          className="min-h-13 grow"
-          busy={decide.isPending && decide.variables === 'approved'}
-          disabled={decide.isPending}
-          onClick={() => decide.mutate('approved')}
-        >
-          Approve these values
-        </Button>
-        <Button
-          className="min-h-13 px-6"
-          busy={decide.isPending && decide.variables === 'rejected'}
-          disabled={decide.isPending}
-          onClick={() => (comment.trim() ? decide.mutate('rejected') : setMissing(true))}
-        >
-          Reject
-        </Button>
+      <div className="self-start">
+        <div className={`flex flex-wrap gap-2 ${wide ? 'xl:mt-7' : ''}`}>
+          <Button
+            tone="sign"
+            className="min-h-12 grow"
+            busy={decide.isPending && decide.variables === 'approved'}
+            disabled={decide.isPending}
+            onClick={() => decide.mutate('approved')}
+          >
+            Approve these values
+          </Button>
+          <Button
+            className="min-h-12 px-6"
+            busy={decide.isPending && decide.variables === 'rejected'}
+            disabled={decide.isPending}
+            onClick={() => (comment.trim() ? decide.mutate('rejected') : setMissing(true))}
+          >
+            Reject
+          </Button>
+        </div>
+        <p className="mt-1.5 text-small text-ink-soft">
+          Your decision covers exactly these values.{' '}
+          <span title={approval.payload_hash}>
+            Fingerprint <span className="font-mono">{approval.payload_hash.slice(0, 12)}</span>
+          </span>
+        </p>
       </div>
-      <p className="text-small text-ink-soft">
-        Your decision covers exactly these values.{' '}
-        <span title={approval.payload_hash}>
-          Fingerprint <span className="font-mono">{approval.payload_hash.slice(0, 12)}</span>
-        </span>
-      </p>
     </form>
   )
 }
@@ -277,7 +311,7 @@ function SourceDocument({
           tabIndex={0}
           data-paper
           aria-label="Text of the document"
-          className="paper max-h-[max(36rem,calc(100dvh-13rem))] overflow-auto px-5 py-6 font-document text-[0.9375rem] leading-[1.6] whitespace-pre-wrap sm:px-11 sm:py-10"
+          className="paper paper-original max-h-[max(36rem,calc(100dvh-13rem))] overflow-auto px-5 py-6 font-document text-[0.9375rem] leading-[1.6] whitespace-pre-wrap sm:px-11 sm:py-10"
         >
           {text === null ? (
             'The text is not available.'

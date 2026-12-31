@@ -52,6 +52,13 @@ export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.'
 }
 
+/** The checks of the server speak to programmers. */
+const plain = (message: string) =>
+  message
+    .replace(/^Value error, /, '')
+    .replace(/^String should have at least (\d+) characters?$/, 'Use at least $1 characters.')
+    .replace(/^String should have at most (\d+) characters?$/, 'Use at most $1 characters.')
+
 /** Messages of the server by the path of the field, for example `input.amount`. */
 export function fieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof ApiError)) return {}
@@ -59,7 +66,7 @@ export function fieldErrors(error: unknown): Record<string, string> {
   for (const issue of error.issues) {
     if (Array.isArray(issue.path) && typeof issue.message === 'string') {
       const path = issue.path.filter((part) => part !== 'body').join('.')
-      result[path] ??= issue.message.replace(/^Value error, /, '')
+      result[path] ??= plain(issue.message)
     }
   }
   return result

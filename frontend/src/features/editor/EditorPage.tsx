@@ -215,6 +215,7 @@ function Editor({
           </p>
         </div>
         <ProblemCount
+          canPublish={canPublish}
           errors={errors.length}
           notes={issues.length - errors.length}
           show={() => setChosen(undefined)}
@@ -378,10 +379,12 @@ function Editor({
 }
 
 function ProblemCount({
+  canPublish,
   errors,
   notes,
   show,
 }: {
+  canPublish: boolean
   errors: number
   notes: number
   show: () => void
@@ -390,7 +393,8 @@ function ProblemCount({
     return (
       <button type="button" onClick={show} className="button button-quiet">
         <Check size={17} aria-hidden />
-        {notes > 0 ? `Can be published, ${count(notes, 'note')}` : 'Can be published'}
+        {canPublish ? 'Can be published' : 'Ready for an administrator to publish'}
+        {notes > 0 && `, ${count(notes, 'note')}`}
       </button>
     )
   return (

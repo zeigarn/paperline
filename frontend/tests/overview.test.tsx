@@ -19,7 +19,7 @@ test('the overview shows what was measured and says so if there is nothing', asy
     await screen.findByRole('heading', { level: 1, name: '2 runs wait for a person' }),
   ).toBeVisible()
   expect(await screen.findByText('Runs started')).toBeVisible()
-  expect(figure('Runs started')).toHaveTextContent('1815 succeeded')
+  expect(figure('Runs started')).toHaveTextContent('1815 finished')
   expect(figure('Failed')).toHaveTextContent('1See failed runs')
   expect(figure('Processing time, median')).toHaveTextContent('2.1 s95 of 100 need less than 9.4 s')
   expect(figure('Wait for a person, median')).toHaveTextContent('None yet')
@@ -65,9 +65,9 @@ test('the chart can be read with the keyboard and as a table', async () => {
   const chart = await screen.findByRole('group', { name: /Runs per day/ })
   chart.focus()
   await user.keyboard('{ArrowLeft}')
-  expect(chart).toHaveTextContent('Tue, 1 Dec: 3 succeeded, 2 not finished')
+  expect(chart).toHaveTextContent('Tue, 1 Dec: 3 finished, 2 not finished')
   await user.keyboard('{ArrowLeft}')
-  expect(chart).toHaveTextContent('Mon, 30 Nov: 12 succeeded, 1 failed')
+  expect(chart).toHaveTextContent('Mon, 30 Nov: 12 finished, 1 failed')
   await user.keyboard('{ArrowLeft}{ArrowLeft}')
   expect(chart).toHaveTextContent('Sun, 29 Nov: no runs')
 

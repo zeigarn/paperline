@@ -5,7 +5,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions 
 
 ## [Unreleased]
 
-Only documentation. The code is the same as in 1.0.0.
+The web interface has a new look, and people see more clearly what happened. The engine, the API and
+the database are the same as in 1.0.0.
+
+### Changed
+
+- The document lies as paper on a dark green desk, and yellow marks only what a model proposed
+- While a request is open, lines lead from the words in the document to the values
+- A run that ended with a “no” says “Rejected”, and a failed check says “Did not pass”. Before, both
+  said “Succeeded”
+- On a narrow screen the decision comes after the document
+- The colours need Chrome or Edge 123, Firefox 120 or Safari 17.5, or a newer version
+
+### Fixed
+
+- A double click on “Create workflow” makes one workflow
+- A dialog starts in its first field and gives the focus back when it closes
+- On a phone, a step opens where it can be seen, and the list of runs says why a run failed
 
 ### Added
 

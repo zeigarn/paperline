@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { RotateCcw } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { client, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { isActive, useCan, useRun, useRunEvents } from '../../api/queries'
 import { count, durationBetween, formatBytes, formatClock, humanise } from '../../format'
-import { Status, StatusIcon, lookOf } from '../../ui/Status'
+import { RUN_LABELS, Status, StatusIcon, lookOf, outcomeOf } from '../../ui/Status'
 import { Marked, Values } from '../../ui/Value'
 import { Button, Dialog, ErrorNote, Loading, Notice, PageHead, Time } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
@@ -29,7 +29,9 @@ export function RunPage() {
 function mostRelevant(steps: NodeRun[]): string | undefined {
   const find = (status: string) => steps.find((step) => step.status === status)
   const last = steps.filter((step) => step.status === 'succeeded').at(-1)
-  return (find('failed') ?? find('waiting') ?? find('running') ?? last ?? steps[0])?.node_id
+  const rejected = steps.find((step) => outcomeOf(step) === 'rejected')
+  return (find('failed') ?? find('waiting') ?? find('running') ?? rejected ?? last ?? steps[0])
+    ?.node_id
 }
 
 function RunView({ run }: { run: Run }) {
@@ -39,12 +41,23 @@ function RunView({ run }: { run: Run }) {
   const steps = order.flatMap((node) => byId.get(node.id) ?? [])
   const selected = byId.get(search.get('step') ?? '') ?? byId.get(mostRelevant(steps) ?? '')
   const definition = order.find((node) => node.id === selected?.node_id)
+  const detail = useRef<HTMLDivElement>(null)
+  const rejected = steps.some((step) => outcomeOf(step) === 'rejected')
+  const select = (step: string) => {
+    setSearch({ step }, { replace: true, preventScrollReset: true })
+    // Below the list, the result would open where nobody sees it.
+    if (!window.matchMedia('(min-width: 64rem)').matches)
+      requestAnimationFrame(() => detail.current?.scrollIntoView({ block: 'start' }))
+  }
 
   return (
     <>
       <PageHead title={run.workflow.name} actions={<Actions run={run} />}>
         <p className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <Status status={run.status} />
+          <Status
+            status={rejected && run.status === 'succeeded' ? 'rejected' : run.status}
+            label={rejected ? undefined : RUN_LABELS[run.status]}
+          />
           <span>
             Started by {run.started_by.display_name}, <Time value={run.created_at} />
           </span>
@@ -66,12 +79,12 @@ function RunView({ run }: { run: Run }) {
         </div>
       )}
       <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)]">
-        <Slip
-          steps={steps}
-          selected={selected?.node_id}
-          select={(step) => setSearch({ step }, { replace: true, preventScrollReset: true })}
-        />
-        {selected && definition && <StepDetail run={run} step={selected} definition={definition} />}
+        <Slip steps={steps} selected={selected?.node_id} select={select} />
+        {selected && definition && (
+          <div ref={detail} className="min-w-0 scroll-mt-4">
+            <StepDetail run={run} step={selected} definition={definition} />
+          </div>
+        )}
       </div>
       <Log run={run} names={new Map(run.nodes.map((node) => [node.node_id, node.name]))} />
     </>
@@ -170,12 +183,12 @@ function Slip({
               className={`grid w-full cursor-pointer grid-cols-[1.5rem_1fr_auto] gap-x-3 rounded-control px-3 py-3 text-left hover:bg-well aria-[current=step]:bg-fill ${isQuiet(step) ? 'text-ink-soft' : ''}`}
             >
               <span className="grid h-5.5 place-items-center">
-                <StatusIcon status={step.status} size={20} />
+                <StatusIcon status={outcomeOf(step)} size={20} />
               </span>
               <span className="min-w-0">
                 <span className="block font-medium wrap-anywhere">{step.name}</span>
                 <span className="block text-small text-ink-soft">
-                  {kindOf(step.type).actor}, {lookOf(step.status).label.toLowerCase()}
+                  {kindOf(step.type).actor}, {lookOf(outcomeOf(step)).label.toLowerCase()}
                   {step.attempt_count > 1 && `, ${step.attempt_count} attempts`}
                 </span>
               </span>
@@ -208,7 +221,7 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
         <div>
           <h2>{step.name}</h2>
           <p className="flex flex-wrap items-center gap-x-4">
-            <Status status={step.status} />
+            <Status status={outcomeOf(step)} />
             {step.taken_port && step.taken_port !== 'out' && (
               <span className="text-ink-soft">
                 Continued with “{portLabel(definition, step.taken_port)}”
@@ -278,7 +291,14 @@ function Attempts({ step }: { step: NodeRun }) {
         {step.attempts.map((attempt) => (
           <li key={attempt.attempt_number} className="py-3">
             <p className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
-              <Status status={attempt.outcome} />
+              <Status
+                status={attempt.outcome}
+                label={
+                  attempt.outcome === 'waiting' && step.status !== 'waiting'
+                    ? 'Asked for approval'
+                    : undefined
+                }
+              />
               <span>
                 {formatClock(attempt.started_at)}, took{' '}
                 {durationBetween(attempt.started_at, attempt.finished_at)}
@@ -311,7 +331,7 @@ function AiCall({ call }: { call: Schemas['AiCallOut'] }) {
   return (
     <details className="panel mt-2.5 px-4 py-2.5">
       <summary>
-        {call.provider === 'mock' ? 'Stored answer of the mock, no model used' : call.model}:{' '}
+        {call.provider === 'mock' ? 'Stored answer for the demo, no model was asked' : call.model}:{' '}
         {CALL_RESULT[call.status] ?? call.status}
       </summary>
       <div className="mt-2 space-y-2 text-small">
@@ -336,7 +356,7 @@ function AiCall({ call }: { call: Schemas['AiCallOut'] }) {
 
 const EVENT_LABELS: Record<string, string> = {
   run_started: 'Run started',
-  run_succeeded: 'Run succeeded',
+  run_succeeded: 'Run finished',
   run_failed: 'Run failed',
   run_cancelled: 'Run cancelled',
   node_started: 'Started',

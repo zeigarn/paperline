@@ -160,7 +160,7 @@ export function Canvas({ graph, selected, problems, select, change, add }: Props
           'Press Enter to select the connection, Delete to remove it.',
       }}
     >
-      <Background gap={22} size={1.5} color="var(--color-rule)" />
+      <Background gap={24} size={1.25} color="var(--color-fill)" />
       <Controls showInteractive={false} />
     </ReactFlow>
   )
@@ -176,10 +176,12 @@ function Step({ data: { step, problem }, selected }: NodeProps<StepNode>) {
   return (
     <div className={`w-max max-w-none min-w-62 paper ${edge}`}>
       {!isTrigger(step.type) && <Handle type="target" position={Position.Top} />}
-      <div className="flex w-62 items-center gap-3 p-3">
+      <div className="flex min-w-62 items-center gap-2.5 p-3">
         <KindIcon type={step.type} size={34} />
         <div className="min-w-0 flex-1">
-          <p className="leading-snug font-semibold wrap-anywhere">{step.name}</p>
+          <p className="max-w-60 text-[0.9375rem] leading-snug font-semibold wrap-anywhere">
+            {step.name}
+          </p>
           <p className="text-tiny text-ink-soft">{kindOf(step.type).title}</p>
         </div>
         {problem && (
@@ -197,7 +199,7 @@ function Step({ data: { step, problem }, selected }: NodeProps<StepNode>) {
           {ports.map((port) => (
             <li
               key={port}
-              className="relative min-w-24 flex-1 px-2.5 pt-1.5 pb-2.5 text-center text-tiny leading-tight"
+              className="relative min-w-24 flex-auto px-3 pt-1.5 pb-2.5 text-center text-tiny leading-tight whitespace-nowrap"
             >
               {portLabel(step, port)}
               <Handle id={port} type="source" position={Position.Bottom} />

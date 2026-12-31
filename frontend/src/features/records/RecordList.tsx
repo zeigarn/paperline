@@ -60,13 +60,18 @@ function Cell({ value }: { value: unknown }) {
   )
 }
 
+const isName = (key: string) => /title|name|supplier|subject|topic/.test(key)
+
 function RecordTable({ collection }: { collection: string }) {
   const records = useRecords(collection)
   if (records.isPending) return <Loading what="records" />
   if (records.isError) return <ErrorNote error={records.error} />
   const items = records.data.pages.flatMap((page) => page.items)
-  // JSON in PostgreSQL has no order of its keys, so the columns are sorted once for all rows.
-  const columns = [...new Set(items.flatMap((item) => Object.keys(item.data)))].sort()
+  // JSON in PostgreSQL has no order of its keys, so the columns are sorted once for all rows. What
+  // names a record comes first, because the last columns may be outside of the screen.
+  const columns = [...new Set(items.flatMap((item) => Object.keys(item.data)))].sort(
+    (a, b) => Number(isName(b)) - Number(isName(a)) || a.localeCompare(b),
+  )
   return (
     <>
       <Paper>

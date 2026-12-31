@@ -39,12 +39,15 @@ export function PageHead({
   name = title,
   children,
   actions,
+  dense = false,
 }: {
   title: string
   /** For the browser tab, if the title is a sentence. */
   name?: string
   children?: ReactNode
   actions?: ReactNode
+  /** The note stands beside the title on a large screen, where the content needs the height. */
+  dense?: boolean
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const navigation = useNavigationType()
@@ -57,8 +60,12 @@ export function PageHead({
     document.title = `${name} | Paperline`
   }, [name])
   return (
-    <header className="mb-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-      <div className="min-w-0 max-w-[70ch]">
+    <header
+      className={`flex flex-wrap items-start justify-between gap-x-8 gap-y-4 ${dense ? 'mb-6 xl:mb-4' : 'mb-8'}`}
+    >
+      <div
+        className={`min-w-0 ${dense ? 'xl:flex xl:flex-wrap xl:items-baseline xl:gap-x-7' : 'max-w-[70ch]'}`}
+      >
         <h1 ref={heading} tabIndex={-1} className="outline-none wrap-anywhere">
           {title}
         </h1>
@@ -220,8 +227,16 @@ export function Dialog({
   const id = useId()
   useEffect(() => {
     const dialog = ref.current
+    const opener = document.activeElement
     dialog?.showModal()
-    return () => dialog?.close()
+    // The browser would choose the button that closes it.
+    dialog
+      ?.querySelector<HTMLElement>('form :is(input, select, textarea):not([type=hidden])')
+      ?.focus()
+    return () => {
+      dialog?.close()
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
+    }
   }, [])
   return (
     <dialog

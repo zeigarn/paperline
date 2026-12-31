@@ -16,7 +16,7 @@ export function Invoice() {
   return (
     <div
       aria-hidden
-      className="paper w-[35rem] px-14 pt-14 pb-12 font-document text-[0.9375rem] shadow-float! select-none"
+      className="paper paper-original w-[35rem] px-14 pt-14 pb-12 font-document text-[0.9375rem] shadow-float! select-none"
     >
       <div className="flex items-start justify-between">
         <div>

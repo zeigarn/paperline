@@ -31,7 +31,8 @@ test('an administrator adds a person, who changes the password', async ({ browse
   await admin.getByRole('switch', { name: /Can sign in/ }).click()
   await admin.getByRole('button', { name: 'Save changes' }).click()
   await expect(row.getByText('cannot sign in')).toBeVisible()
-  await kim.getByRole('link', { name: 'Runs' }).click()
+  // A page that was not loaded before. The others may answer from memory for a second.
+  await kim.getByRole('link', { name: 'Records' }).click()
   await expect(kim.getByRole('button', { name: 'Sign in' })).toBeVisible()
   await context.close()
 })

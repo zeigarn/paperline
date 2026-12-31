@@ -3,7 +3,7 @@ import type { Schemas } from '../../api/client'
 import { useRuns } from '../../api/queries'
 import type { RunStatus } from '../../api/queries'
 import { durationBetween } from '../../format'
-import { Status, lookOf } from '../../ui/Status'
+import { RUN_LABELS, Status, lookOf } from '../../ui/Status'
 import { Choice, Empty, ErrorNote, Loading, MoreButton, PageHead, Paper, Time } from '../../ui/kit'
 
 const FILTERS: RunStatus[] = ['running', 'waiting', 'succeeded', 'failed', 'cancelled']
@@ -23,7 +23,10 @@ export function RunList() {
           value={status ?? 'all'}
           options={[
             { value: 'all', label: 'All' },
-            ...FILTERS.map((item) => ({ value: item, label: lookOf(item).label })),
+            ...FILTERS.map((item) => ({
+              value: item,
+              label: RUN_LABELS[item] ?? lookOf(item).label,
+            })),
           ]}
           onChange={(item) => setSearch(item === 'all' ? {} : { status: item })}
         />
@@ -104,9 +107,9 @@ export function RunTable({
                 </p>
               </td>
               <td className="md:min-w-52">
-                <Status status={run.status} />
+                <Status status={run.status} label={RUN_LABELS[run.status]} />
                 {run.error_message && (
-                  <p className="mt-1 max-w-[52ch] text-small text-ink-soft max-md:hidden">
+                  <p className="mt-1 max-w-[52ch] text-small text-ink-soft max-md:line-clamp-2">
                     {run.error_message}
                   </p>
                 )}

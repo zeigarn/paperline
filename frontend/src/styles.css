@@ -33,7 +33,7 @@
   --color-stamp-deep: light-dark(#123f30, #ffffff);
   --color-stamp-pale: light-dark(#e3ede4, #2c5245);
   --color-on-stamp: light-dark(#ffffff, #17201c);
-  --color-marker: #ffe25a;
+  --color-marker: #f6df6e;
   --color-marker-deep: #ffd21f;
   --color-on-marker: #1a1a08;
   --color-bad: light-dark(#a02415, #ffb5a5);
@@ -76,6 +76,7 @@
   --paper: #1a2721;
   --paper-well: #22322b;
   --paper-rule: #34493f;
+  --original: #cdd5cd;
 }
 
 @layer base {
@@ -167,6 +168,12 @@
     background: var(--color-sheet);
     color: var(--color-ink);
     box-shadow: var(--shadow-paper);
+  }
+
+  /* A document stays paper in the dark appearance too, under less light. */
+  .paper-original {
+    color-scheme: light;
+    --color-sheet: var(--original, #ffffff);
   }
 
   .button {
@@ -384,7 +391,7 @@
     white-space: nowrap;
   }
   .table td {
-    padding: 0.8rem 0.75rem;
+    padding: 0.65rem 0.75rem;
     border-bottom: 1px solid var(--color-rule);
     vertical-align: top;
   }
@@ -521,7 +528,7 @@
 }
 .react-flow__controls {
   overflow: hidden;
-  background: var(--color-desk-deep);
+  background: var(--color-fill);
 }
 .react-flow__controls-button {
   display: grid;
@@ -534,7 +541,7 @@
   cursor: pointer;
 }
 .react-flow__controls-button:hover {
-  background: var(--color-fill);
+  background: var(--color-fill-deep);
 }
 .react-flow__controls-button svg {
   max-width: 13px;

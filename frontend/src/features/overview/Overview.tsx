@@ -12,7 +12,7 @@ import {
 } from '../../api/queries'
 import type { Period } from '../../api/queries'
 import { count, formatDuration } from '../../format'
-import { Choice, Empty, ErrorNote, Loading, PageHead, Paper } from '../../ui/kit'
+import { Button, Choice, Empty, ErrorNote, Loading, PageHead, Paper } from '../../ui/kit'
 import { RunTable } from '../runs/RunList'
 import { DailyChart, DailyTable } from './DailyChart'
 
@@ -127,7 +127,7 @@ function Numbers({ overview, days }: { overview: Schemas['Overview']; days: numb
     <>
       <dl className="grid grid-cols-2 gap-x-5 gap-y-7 sm:gap-x-8 xl:grid-cols-4">
         <Figure name="Runs started" value={total.toLocaleString('en-GB')}>
-          {sum('succeeded').toLocaleString('en-GB')} succeeded
+          {sum('succeeded').toLocaleString('en-GB')} finished
         </Figure>
         <Figure name="Failed" value={sum('failed').toLocaleString('en-GB')}>
           {sum('failed') > 0 ? (
@@ -137,7 +137,7 @@ function Numbers({ overview, days }: { overview: Schemas['Overview']; days: numb
           )}
         </Figure>
         <Figure name="Processing time, median" value={duration(processing.median_seconds)}>
-          {slowest(processing) ?? 'No run has succeeded yet'}
+          {slowest(processing) ?? 'No run has finished yet'}
         </Figure>
         <Figure name="Wait for a person, median" value={duration(waiting.median_seconds)}>
           {decided > 0
@@ -189,8 +189,12 @@ function Figure({ name, value, children }: { name: string; value: string; childr
 /** "NO_TEXT_LAYER" becomes "no text layer". */
 const readable = (code: string) => code.toLowerCase().replaceAll('_', ' ')
 
+/** Enough to see where the trouble is. */
+const SHOWN = 5
+
 function Steps({ period }: { period: Period }) {
   const steps = useStepNumbers(period)
+  const [all, setAll] = useState(false)
   if (steps.isError) return <ErrorNote error={steps.error} />
   if (!steps.data || steps.data.length === 0) return null
   return (
@@ -225,7 +229,7 @@ function Steps({ period }: { period: Period }) {
             </tr>
           </thead>
           <tbody>
-            {steps.data.map((step) => (
+            {steps.data.slice(0, all ? undefined : SHOWN).map((step) => (
               <tr key={`${step.workflow_id}-${step.node_id}`}>
                 <td>
                   <span className="font-medium">{step.name}</span>
@@ -254,6 +258,11 @@ function Steps({ period }: { period: Period }) {
           </tbody>
         </table>
       </div>
+      {!all && steps.data.length > SHOWN && (
+        <Button tone="quiet" className="mt-2 -ml-2.5" onClick={() => setAll(true)}>
+          Show all {steps.data.length} steps
+        </Button>
+      )}
     </section>
   )
 }

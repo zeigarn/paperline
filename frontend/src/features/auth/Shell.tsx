@@ -2,7 +2,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChartNoAxesColumn, Files, Play, Settings, UserRoundPen, Workflow } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Suspense, useEffect, useEffectEvent } from 'react'
-import { NavLink, Outlet, useLocation, useNavigationType, NavigationType } from 'react-router'
+import {
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigationType,
+  NavigationType,
+  useMatch,
+} from 'react-router'
 import { ApiError, client, send } from '../../api/client'
 import { useApprovals, useCan, useMe } from '../../api/queries'
 import { ErrorNote, Loading } from '../../ui/kit'
@@ -61,9 +68,13 @@ function Navigation({ name, roles }: { name: string; roles: string[] }) {
   const waiting = pending.data?.pages[0]?.items.filter((item) => item.can_decide).length ?? 0
   const more = pending.data?.pages[0]?.next_cursor ? '+' : ''
   const logout = useLogout()
+  // The editor uses the whole width, and its first line stands under the name.
+  const wide = useMatch('/workflows/:id/edit') !== null
 
   return (
-    <header className="mx-auto flex w-full max-w-[92rem] flex-wrap items-center gap-x-9 px-5 pt-3 md:px-8 md:pt-4 xl:px-12">
+    <header
+      className={`mx-auto flex w-full ${wide ? '' : 'max-w-[92rem]'} flex-wrap items-center gap-x-9 px-5 pt-3 md:px-8 md:pt-4 xl:px-12`}
+    >
       <NavLink
         to="/"
         className="flex min-h-11 items-center text-[1.6rem] tracking-[-0.018em] text-ink no-underline hover:no-underline"
@@ -90,10 +101,7 @@ function Navigation({ name, roles }: { name: string; roles: string[] }) {
       </nav>
       <div className="ml-auto flex min-w-0 items-center gap-5 max-lg:hidden">
         <p className="min-w-0 truncate">
-          {name}{' '}
-          <span className="inline-block text-ink-soft first-letter:uppercase">
-            {roles.join(', ')}
-          </span>
+          {name}, <span className="text-ink-soft">{roles.join(', ')}</span>
         </p>
         <button type="button" className="button button-quiet px-0!" onClick={() => logout.mutate()}>
           Sign out

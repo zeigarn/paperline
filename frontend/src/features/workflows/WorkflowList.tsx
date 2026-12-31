@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { client, fieldErrors, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { useCan, useWorkflows } from '../../api/queries'
-import { Status } from '../../ui/Status'
+import { RUN_LABELS, Status } from '../../ui/Status'
 import { Button, Dialog, Empty, ErrorNote, Field, Loading, PageHead, Time } from '../../ui/kit'
 import { StartDialog } from '../runs/StartDialog'
 
@@ -46,11 +46,11 @@ export function WorkflowList() {
               {!archived && canEdit && 'Create one from an example, or start with an empty page.'}
             </Empty>
           ) : (
-            <ul className="paper px-4 sm:px-7">
+            <ul className="paper max-w-6xl px-4 sm:px-7">
               {workflows.data.map((workflow) => (
                 <li
                   key={workflow.id}
-                  className="grid items-center gap-x-8 gap-y-3 border-b border-rule py-6 last:border-0 md:grid-cols-[minmax(0,1fr)_14rem_6rem]"
+                  className="grid items-center gap-x-8 gap-y-3 border-b border-rule py-5 last:border-0 md:grid-cols-[minmax(0,1fr)_14rem_6rem]"
                 >
                   <div>
                     <Link
@@ -65,7 +65,10 @@ export function WorkflowList() {
                   <div>
                     {workflow.last_run ? (
                       <>
-                        <Status status={workflow.last_run.status} />
+                        <Status
+                          status={workflow.last_run.status}
+                          label={RUN_LABELS[workflow.last_run.status]}
+                        />
                         <p className="mt-0.5 text-small">
                           <Link to={`/runs/${workflow.last_run.id}`}>
                             Last run <Time value={workflow.last_run.created_at} />
@@ -148,7 +151,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault()
-          create.mutate()
+          // A double click makes one workflow. Afterwards the page changes.
+          if (create.isIdle || create.isError) create.mutate()
         }}
       >
         {create.isError && <ErrorNote error={create.error} />}
