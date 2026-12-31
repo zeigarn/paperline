@@ -57,6 +57,7 @@ class Run(WithId, WithCreatedAt, Base):
         Index("ix_workflow_runs_status_id", "status", "id"),
         Index("ix_workflow_runs_created_at", "created_at"),
         Index("ix_workflow_runs_started_by_status", "started_by", "status"),
+        Index("ix_workflow_runs_document_id", "document_id"),
     )
 
 
@@ -148,6 +149,8 @@ class ApprovalRequest(WithId, WithCreatedAt, Base):
     decided_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     decided_at: Mapped[datetime | None]
     comment: Mapped[str] = mapped_column(server_default=text("''"))
+    # A hash of the values that identify the case, if the workflow names them and all are there.
+    case_key: Mapped[bytes | None] = mapped_column(LargeBinary)
 
     __table_args__ = (
         CheckConstraint(
@@ -160,6 +163,11 @@ class ApprovalRequest(WithId, WithCreatedAt, Base):
         ),
         CheckConstraint("payload_hash = sha256(convert_to(payload, 'UTF8'))", name="hash_matches"),
         Index("ix_approval_requests_pending", "id", postgresql_where=text("status = 'pending'")),
+        Index(
+            "ix_approval_requests_case_key",
+            "case_key",
+            postgresql_where=text("case_key IS NOT NULL"),
+        ),
     )
 
 

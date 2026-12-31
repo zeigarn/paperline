@@ -95,7 +95,9 @@ def test_a_temporary_failure_is_repeated_and_then_succeeds(
             raise NodeFailed("AI_UNAVAILABLE", "No answer.", retryable=True)
         return Completed({"total": "1"})
 
-    run_id = start(session_factory, publish(session_factory, invoice(), user), user)
+    value = invoice()
+    next(node for node in value.nodes if node.id == "extract").max_attempts = 3
+    run_id = start(session_factory, publish(session_factory, value, user), user)
     worker = make_worker(session_factory, ai__extract=unstable)
     for _ in range(3):
         make_due(session_factory)
