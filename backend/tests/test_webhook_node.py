@@ -117,8 +117,9 @@ def test_the_content_is_the_same_in_every_attempt(odd_server: tuple[str, list[Re
         (408, "REFUSED_BY_RECEIVER", True),
         (429, "REFUSED_BY_RECEIVER", True),
         (500, "REFUSED_BY_RECEIVER", True),
-        (501, "REFUSED_BY_RECEIVER", False),
+        (501, "REFUSED_BY_RECEIVER", True),
         (503, "REFUSED_BY_RECEIVER", True),
+        (529, "REFUSED_BY_RECEIVER", True),
         (307, "REDIRECTED", False),
     ],
 )

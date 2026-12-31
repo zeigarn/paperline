@@ -69,6 +69,12 @@
               "type": "decimal"
             },
             {
+              "key": "currency",
+              "description": "Currency of the fee",
+              "type": "choice",
+              "choices": ["EUR", "USD", "GBP", "CHF", "TRY"]
+            },
+            {
               "key": "renews_automatically",
               "description": "Is the contract extended without a new agreement?",
               "type": "boolean"
@@ -171,6 +177,9 @@
             "annual_fee": {
               "$ref": "nodes.extract.output.annual_fee"
             },
+            "currency": {
+              "$ref": "nodes.extract.output.currency"
+            },
             "renews_automatically": {
               "$ref": "nodes.extract.output.renews_automatically"
             },
@@ -246,6 +255,13 @@
               "value": {
                 "$ref": "nodes.extract.output.annual_fee"
               }
+            },
+            {
+              "key": "currency",
+              "label": "Currency",
+              "value": {
+                "$ref": "nodes.extract.output.currency"
+              }
             }
           ]
         },
@@ -281,6 +297,9 @@
             },
             "annual_fee": {
               "$ref": "nodes.review.output.values.annual_fee"
+            },
+            "currency": {
+              "$ref": "nodes.review.output.values.currency"
             }
           }
         },

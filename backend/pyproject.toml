@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "paperline"
-version = "1.0.0"
+version = "1.0.1"
 description = "Durable document workflows: AI proposes, rules check, a person decides"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
@@ -68,6 +68,7 @@ ignore = ["S101"]
 "src/paperline/cli.py" = ["T20"]
 "src/paperline/nodes/pdf_text.py" = ["T20"]
 "tests/crash_worker.py" = ["S", "T20"]
+"tests/frozen_worker.py" = ["S", "T20"]
 "tools/**" = ["E501", "RUF001", "T20"]
 
 [tool.ruff.lint.flake8-bugbear]

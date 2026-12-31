@@ -12,6 +12,7 @@ import {
 } from 'react-router'
 import { ApiError, client, send } from '../../api/client'
 import { useApprovals, useCan, useMe } from '../../api/queries'
+import { PageBoundary } from '../../ui/PageBoundary'
 import { ErrorNote, Loading } from '../../ui/kit'
 import { Login } from './Login'
 
@@ -43,9 +44,11 @@ export function Shell() {
       </a>
       <Navigation name={me.data.display_name} roles={me.data.roles} />
       <main id="content" className="flex min-w-0 flex-1 flex-col">
-        <Suspense fallback={<Loading what="the page" />}>
-          <Outlet />
-        </Suspense>
+        <PageBoundary key={pathname}>
+          <Suspense fallback={<Loading what="the page" />}>
+            <Outlet />
+          </Suspense>
+        </PageBoundary>
       </main>
     </div>
   )

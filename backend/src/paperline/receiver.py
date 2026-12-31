@@ -27,6 +27,8 @@ class Message:
     data: object
     requests: int = 1
     answered: int = 0
+    # The run that was started again. A receiver can ask a person before it acts a second time.
+    rerun_of: str | None = None
 
 
 class Receiver(ThreadingHTTPServer):
@@ -68,7 +70,8 @@ class _Handler(BaseHTTPRequestHandler):
             if message is None:
                 if len(self.server.messages) >= MOST_MESSAGES:
                     del self.server.messages[next(iter(self.server.messages))]
-                message = Message(message_id, json.loads(body).get("data"))
+                content = json.loads(body)
+                message = Message(message_id, content.get("data"), rerun_of=content.get("rerun_of"))
                 self.server.messages[message_id] = message
             else:
                 # The effect happened with the first request. This one only gets the same answer.

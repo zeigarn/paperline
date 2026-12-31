@@ -784,6 +784,14 @@ export interface components {
             can_decide: boolean;
             /** Consequences */
             consequences: components["schemas"]["Consequence"][];
+            /** Consequences Of Rejection */
+            consequences_of_rejection: components["schemas"]["Consequence"][];
+            /** Similar */
+            similar: components["schemas"]["SimilarRequest"][];
+            /** Unique By */
+            unique_by: string[];
+            /** Compared */
+            compared: boolean | null;
             /** Instructions */
             instructions: string;
             /** Comment */
@@ -929,6 +937,8 @@ export interface components {
              * @default
              */
             comment: string;
+            /** Confirmed Repeats */
+            confirmed_repeats?: string[];
         };
         /** Decisions */
         Decisions: {
@@ -1400,6 +1410,8 @@ export interface components {
                 [key: string]: unknown;
             };
             document: components["schemas"]["DocumentOut"] | null;
+            /** Same Document */
+            same_document: components["schemas"]["RunWithDocument"][];
             /** Rerun Of Id */
             rerun_of_id: string | null;
             graph: components["schemas"]["Graph"];
@@ -1437,6 +1449,25 @@ export interface components {
          * @enum {string}
          */
         RunStatus: "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+        /**
+         * RunWithDocument
+         * @description Another run that used a file with the same bytes.
+         */
+        RunWithDocument: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Workflow */
+            workflow: string;
+            status: components["schemas"]["RunStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ShownValue */
         ShownValue: {
             /** Key */
@@ -1447,6 +1478,49 @@ export interface components {
             value: unknown;
             /** From Ai */
             from_ai: boolean;
+            /** Depends On Ai */
+            depends_on_ai: boolean;
+            /** Failed Check */
+            failed_check: boolean;
+        };
+        /**
+         * SimilarRequest
+         * @description A request in another run with the same document, or with the same identifying values.
+         */
+        SimilarRequest: {
+            /**
+             * Approval Id
+             * Format: uuid
+             */
+            approval_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Workflow */
+            workflow: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            decided_by: components["schemas"]["PersonOut"] | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Same Document */
+            same_document: boolean;
+            /** Same Values */
+            same_values: boolean;
+            /** Effects */
+            effects: ("saved" | "sent" | "may_be_sent")[];
+            /** Needs Confirmation */
+            needs_confirmation: boolean;
         };
         /** StepNumbers */
         StepNumbers: {
@@ -1504,6 +1578,29 @@ export interface components {
             /** Description */
             description: string;
             graph: components["schemas"]["Graph"];
+        };
+        /** UploadedDocument */
+        UploadedDocument: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Filename */
+            filename: string;
+            /** Media Type */
+            media_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Sha256 */
+            sha256: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Used In */
+            used_in: components["schemas"]["RunWithDocument"][];
         };
         /** UserCreate */
         UserCreate: {
@@ -2363,7 +2460,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentOut"];
+                    "application/json": components["schemas"]["UploadedDocument"];
                 };
             };
             /** @description Any error */

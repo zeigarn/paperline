@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { Schemas } from '../src/api/client'
 import { open, problem, signedIn } from './app'
 import type { Routes } from './app'
@@ -15,6 +15,13 @@ const draft = (values: Partial<Schemas['DraftOut']> = {}) => ({
   issues: [],
   ...values,
 })
+
+/**
+ * The application loads the editor and its large library only when somebody opens it. In a test, the
+ * first `findBy` would then measure how fast this computer reads and compiles files, and not what the
+ * page does. So the part is loaded before, and every test waits only for the page itself.
+ */
+beforeAll(() => import('../src/features/editor/EditorPage'))
 
 /** jsdom has no layout, so the tests use the list. The browser tests use the picture. */
 beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false })))
@@ -155,4 +162,49 @@ test('steps can be added and connected without a mouse', async () => {
   const list = await inList(/^Classify/)
   expect(list).toHaveTextContent('Next: Approval')
   expect(list).toHaveTextContent('No usable answer: Approval')
+})
+
+test('the values that identify a case are chosen, and a removed one is forgotten', async () => {
+  const value = (key: string, label: string) => ({
+    key,
+    label,
+    value: { $ref: 'nodes.start.output.message' },
+  })
+  const saved: Schemas['Graph'][] = []
+  const [start] = graph.nodes ?? []
+  if (!start) throw new Error('The example has no first step.')
+  const { user } = edit({
+    'GET /api/v1/workflows/w1/draft': draft({
+      graph: {
+        schema_version: 1,
+        nodes: [
+          start,
+          {
+            id: 'person',
+            type: 'approval',
+            name: 'Check',
+            config: { fields: [value('supplier', 'Supplier'), value('number', 'Number')] },
+          },
+        ],
+        edges: [{ source: 'start', port: 'out', target: 'person' }],
+      },
+    }),
+    'PUT /api/v1/workflows/w1/draft': (body) => {
+      saved.push(body as Schemas['Graph'])
+      return draft({ revision: 4 })
+    },
+  })
+  const save = async (times: number) => {
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(saved).toHaveLength(times))
+    return saved.at(-1)?.nodes?.[1]?.config
+  }
+  await user.click(await inList(/^Check/))
+  const unique = screen.getByRole('group', { name: 'Warn if these values were approved before' })
+  await user.click(within(unique).getByRole('checkbox', { name: 'Number' }))
+  await user.click(within(unique).getByRole('checkbox', { name: 'Supplier' }))
+  expect(await save(1)).toMatchObject({ unique_by: ['supplier', 'number'] })
+
+  await user.click(screen.getByRole('button', { name: 'Remove value 2' }))
+  expect(await save(2)).toMatchObject({ unique_by: ['supplier'] })
 })

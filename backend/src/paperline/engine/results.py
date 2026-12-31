@@ -30,6 +30,10 @@ class NodeFailed(Exception):
         self.failure = Failure(code, message, retryable, retry_after_seconds)
 
 
+class LeaseLost(Exception):
+    """The step belongs to another worker now, or was cancelled. Nothing may be started any more."""
+
+
 @dataclass(frozen=True)
 class Document:
     path: Path
@@ -69,12 +73,18 @@ class NodeContext:
     timeout_seconds: float
     document: Document | None = None
     workflow_id: UUID | None = None
+    # The run that somebody started again with "Run again"
+    rerun_of: UUID | None = None
     step_name: str = ""
     destination: Destination | None = None
     # The payload of every approval in this run that a person approved, by the ID of the node.
     approved: Mapping[str, Mapping[str, JsonValue]] = field(default_factory=dict)
     # The approvals that each value of a webhook needs, by its key.
     needed_approvals: Mapping[str, Set[str]] = field(default_factory=dict)
+    # Why this step must not start anything outside, although the workflow was published.
+    forbidden: str | None = None
+    # To be called at the last moment before an effect outside of the database. Raises LeaseLost.
+    confirm: Callable[[], None] = lambda: None
     started: float = field(default_factory=time.monotonic)
     # Handlers add an entry for every request to a model, also for the failed ones.
     ai_calls: list[AiCallLog] = field(default_factory=list)
@@ -127,6 +137,7 @@ class WaitForApproval:
     payload: str
     instructions: str
     allow_self_approval: bool
+    case_key: bytes | None = None
 
     @property
     def payload_hash(self) -> bytes:

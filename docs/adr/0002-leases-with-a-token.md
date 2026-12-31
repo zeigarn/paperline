@@ -16,3 +16,8 @@ token is not enough: a worker that wakes up late would overwrite the result of i
 - After a crash it usually takes between 30 and 40 seconds until a step continues.
 - A step can be executed twice. Its result counts once, but **a request to another system may have
   been sent twice**. That is why every webhook has a stable ID.
+
+**Changed in 1.0.1.** The token was checked only when the result was stored. A worker that had been frozen
+before its request still sent it, although another one had taken over. Now the lease is renewed after the
+connection is open and before the first byte. A few milliseconds remain, and only the receiver can close
+them.

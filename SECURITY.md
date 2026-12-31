@@ -21,7 +21,8 @@ There is no reward and no promised time for an answer.
 [docs/security.md](docs/security.md) describes the threats, the protection and what remains. The most
 important open points are:
 
-- A model can be deceived by text in a document. A person has to notice it.
+- A model can be deceived by text in a document. A person has to notice it, and can overlook it.
 - A webhook can arrive twice. The receiver has to recognise the repetition.
+- The PDF reader is a separate process with limits, but not a complete sandbox.
 - There is no second factor, no encryption of stored documents and no way to delete them.
 - Every signed-in person sees all runs and their values.

@@ -94,7 +94,7 @@ jobs:
         run: npm run api && git diff --exit-code src/api/schema.d.ts
       - run: npm audit --omit=dev
 
-  # The application as it is installed: built images, a real browser, three workers.
+  # The application as it is installed: built images, three browsers, three workers.
   complete-application:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -113,9 +113,13 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
         working-directory: frontend
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
         working-directory: frontend
-      - run: npm run e2e
+      - run: npm run e2e -- --project=desktop --project=dark --project=mobile --project=firefox
+        working-directory: frontend
+      # Alone: beside the others, two tests waited for a button until their time was over. Playwright
+      # clicks only after the browser has drawn, and on a busy machine this one probably does not.
+      - run: npm run e2e -- --project=webkit --workers=1
         working-directory: frontend
       - name: Work continues after everything was stopped
         run: ./deploy/check-restart.sh

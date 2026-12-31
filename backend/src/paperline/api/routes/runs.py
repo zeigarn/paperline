@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from paperline.api.deps import AppSettings, CurrentUser, Db, allow
 from paperline.api.errors import ApiError, not_found
-from paperline.api.routes.documents import DocumentOut, document_out
+from paperline.api.routes.documents import DocumentOut, RunWithDocument, document_out, used_in
 from paperline.api.routes.workflows import get_workflow_or_404
 from paperline.api.schemas import (
     Body,
@@ -24,6 +24,7 @@ from paperline.api.schemas import (
 from paperline.domain.graph import Graph
 from paperline.domain.inputs import InvalidInput
 from paperline.domain.planner import FINAL_RUN, RunStatus
+from paperline.domain.trust import problems_of
 from paperline.engine.results import canonical_json
 from paperline.engine.runs import Refused, cancel_run, find_run, read_trigger_input, start_run
 from paperline.persistence.audit import audit
@@ -118,6 +119,8 @@ class NodeRunOut(BaseModel):
 class RunDetail(RunOut):
     input: dict[str, Any]
     document: DocumentOut | None
+    # Other runs with a file that has the same bytes
+    same_document: list[RunWithDocument]
     rerun_of_id: UUID | None
     graph: Graph
     nodes: list[NodeRunOut]
@@ -199,6 +202,14 @@ def _start(
         raise ApiError(409, "NOT_PUBLISHED", "Publish the workflow before you start it.")
 
     graph = Graph.model_validate(version.graph)
+    if problems_of(graph):
+        # Only possible for a version that an older release has published with weaker rules.
+        raise ApiError(
+            409,
+            "VERSION_NOT_SAFE",
+            "This version could send a webhook without the approval that it needs. Open the draft,"
+            " correct what the check reports and publish it again.",
+        )
     try:
         output = read_trigger_input(db, graph, body.input, body.document_id)
     except InvalidInput as error:
@@ -330,6 +341,7 @@ def get_run(run_id: UUID, db: Db, _: CurrentUser) -> RunDetail:
         **summary.model_dump(),
         input=run.input,
         document=document_out(document) if document else None,
+        same_document=used_in(db, document.sha256, run_id) if document else [],
         rerun_of_id=run.rerun_of_id,
         graph=graph,
         nodes=[

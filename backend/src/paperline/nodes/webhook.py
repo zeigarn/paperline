@@ -8,7 +8,7 @@ the same body, and the receiver can recognise a repetition.
 import os
 import ssl
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -22,8 +22,9 @@ from paperline.engine.results import Completed, Destination, NodeContext, NodeFa
 from paperline.security import outbound
 from paperline.security.signatures import InvalidSecret, sign
 
-# The receiver is busy or the network had a problem. All other errors stay the same.
-TRY_AGAIN = {408, 425, 429, 500, 502, 503, 504}
+# The receiver is busy or has a problem of its own, which can pass. Every 5xx counts, because
+# receivers and the systems in front of them use many of these codes. Other errors stay the same.
+TRY_AGAIN = {408, 425, 429, *range(500, 600)}
 
 
 @dataclass(frozen=True)
@@ -35,11 +36,13 @@ class WebhookSender:
     def __call__(self, context: NodeContext) -> Completed:
         config = context.config
         assert isinstance(config, SendWebhook)
+        if context.forbidden:
+            raise NodeFailed("NOT_APPROVED", context.forbidden)
         if context.destination is None:
             raise NodeFailed(
                 "DESTINATION_NOT_ACTIVE", "The destination of this webhook is not active any more."
             )
-        body = {
+        body: dict[str, object] = {
             "type": "workflow.step",
             # No name: somebody could change it between two attempts, and the body must stay equal.
             "workflow_id": str(context.workflow_id),
@@ -47,10 +50,26 @@ class WebhookSender:
             "run_id": str(context.run_id),
             "data": _approved_data(context, config),
         }
-        status = self.send(context.destination, str(context.node_run_id), body, context.remaining())
+        if context.rerun_of is not None:
+            # "Run again" is a new message with a new ID. The receiver can see what it repeats.
+            body["rerun_of"] = str(context.rerun_of)
+        status = self.send(
+            context.destination,
+            str(context.node_run_id),
+            body,
+            context.remaining(),
+            before_sending=context.confirm,
+        )
         return Completed({"status_code": status})
 
-    def send(self, destination: Destination, message_id: str, body: object, timeout: float) -> int:
+    def send(
+        self,
+        destination: Destination,
+        message_id: str,
+        body: object,
+        timeout: float,
+        before_sending: Callable[[], None] = lambda: None,
+    ) -> int:
         """Returns the status of a success. Raises NodeFailed for everything else."""
         content = canonical_json(body).encode()
         try:
@@ -61,6 +80,7 @@ class WebhookSender:
                 timeout=timeout,
                 allowed_private=self.allowed_private,
                 certificates=self.certificates,
+                before_sending=before_sending,
             )
         except outbound.AddressRefused as error:
             raise NodeFailed("ADDRESS_REFUSED", str(error)) from error

@@ -3,7 +3,7 @@
 import socket
 import ssl
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
@@ -144,14 +144,21 @@ def secure_server(authority: trustme.CA) -> Iterator[SecureServer]:
         server.shutdown()
 
 
-def send(server: SecureServer, authority: trustme.CA, name: str, path: str = "/hook") -> int:
+def send(
+    server: SecureServer,
+    authority: trustme.CA,
+    name: str,
+    path: str = "/hook",
+    before: Callable[[], None] = lambda: None,
+) -> int:
     trust = ssl.create_default_context()
     authority.configure_trust(trust)
     host = f"{name}:{server.server_port}"
     # 127.0.0.1 is private, so the test needs the exception for this name.
     return post(
-        f"https://{host}{path}", b"{}", {}, timeout=5, allowed_private=(host,), certificates=trust
-    ).status_code
+        f"https://{host}{path}", b"{}", {}, timeout=5, allowed_private=(host,), certificates=trust,
+        before_sending=before,
+    ).status_code  # fmt: skip
 
 
 def test_the_name_is_looked_up_once_and_the_certificate_belongs_to_the_name(
@@ -190,3 +197,23 @@ def test_redirects_are_not_followed(
     resolves_to(monkeypatch, "127.0.0.1")
     assert send(secure_server, authority, "hooks.example.org", "/moved") == 302
     assert [path for path, _ in secure_server.seen] == ["/moved"]
+
+
+def test_the_last_question_comes_after_the_encryption_and_can_stop_the_request(
+    monkeypatch: pytest.MonkeyPatch, secure_server: SecureServer, authority: trustme.CA
+) -> None:
+    resolves_to(monkeypatch, "127.0.0.1")
+    asked: list[int] = []
+
+    def allow() -> None:
+        assert secure_server.names, "asked before the connection was ready"
+        asked.append(len(secure_server.seen))
+
+    def refuse() -> None:
+        raise KeyError("stop")
+
+    assert send(secure_server, authority, "hooks.example.org", before=allow) == 204
+    assert asked == [0]  # once, and before the request arrived
+    with pytest.raises(KeyError):
+        send(secure_server, authority, "hooks.example.org", before=refuse)
+    assert len(secure_server.seen) == 1

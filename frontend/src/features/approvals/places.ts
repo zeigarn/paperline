@@ -5,8 +5,12 @@ export interface Place {
   to: number
 }
 
-const MONTHS =
-  'January February March April May June July August September October November December'.split(' ')
+/** In the languages of the sample documents. */
+const MONTHS = [
+  'January February March April May June July August September October November December',
+  'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre',
+  'Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık',
+].map((names) => names.split(' '))
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -21,8 +25,8 @@ function numberPattern(text: string): string {
 
 /** 2026-11-12 is written 12 November 2026, November 12, 2026, 12.11.2026 or 12/11/2026. */
 function datePattern(year: string, month: string, day: string): string {
-  const name = MONTHS[Number(month) - 1] ?? ''
-  const word = `(?:${name}|${name.slice(0, 3)}\\.?)`
+  const names = MONTHS.map((language) => language[Number(month) - 1] ?? '')
+  const word = `(?:${names.join('|')}|(?:${names.map((name) => name.slice(0, 3)).join('|')})\\.?)`
   const d = `0?${Number(day)}`
   const m = `0?${Number(month)}`
   return [

@@ -4,10 +4,11 @@ import { useNavigate } from 'react-router'
 import { client, fieldErrors, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
 import { useVersion } from '../../api/queries'
-import { Button, Dialog, ErrorNote, Field, Loading } from '../../ui/kit'
+import { Button, Dialog, ErrorNote, Field, Loading, Notice } from '../../ui/kit'
 import { useNotify } from '../../ui/notices'
 import type { InputField } from '../../workflow/config'
 import { isTrigger } from '../../workflow/nodeTypes'
+import { EarlierRuns } from './EarlierRuns'
 
 type InputValue = string | boolean | null
 
@@ -51,7 +52,9 @@ function StartForm({
   // The key belongs to this form. Sending it twice cannot start two runs.
   const [key] = useState(() => crypto.randomUUID())
   // Kept for another try after a lost answer: with a second upload, it would be another request.
-  const uploaded = useRef<{ file: File; id: string } | null>(null)
+  const uploaded = useRef<(Schemas['UploadedDocument'] & { file: File }) | null>(null)
+  // Earlier runs with the same file. Starting again is allowed, but not without knowing it.
+  const [earlier, setEarlier] = useState<Schemas['RunWithDocument'][]>([])
   const navigate = useNavigate()
   const notify = useNotify()
   const queries = useQueryClient()
@@ -71,7 +74,11 @@ function StartForm({
               },
             }),
           )
-          uploaded.current = { file, id: document.id }
+          uploaded.current = { ...document, file }
+          if (document.used_in.length > 0) {
+            setEarlier(document.used_in)
+            return null
+          }
         }
         documentId = uploaded.current.id
       }
@@ -86,6 +93,7 @@ function StartForm({
       )
     },
     onSuccess: (run) => {
+      if (run === null) return
       notify('Run started')
       void queries.invalidateQueries({ queryKey: ['runs'] })
       void navigate(`/runs/${run.id}`)
@@ -117,7 +125,10 @@ function StartForm({
               required
               accept=".pdf,.txt,application/pdf,text/plain"
               className="input"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => {
+                setFile(event.target.files?.[0] ?? null)
+                setEarlier([])
+              }}
             />
           )}
         </Field>
@@ -131,6 +142,17 @@ function StartForm({
           change={(value) => setValues((current) => ({ ...current, [field.key]: value }))}
         />
       ))}
+      {earlier.length > 0 && (
+        <div role="status">
+          <Notice tone="person">
+            <EarlierRuns
+              runs={earlier}
+              one="This file was already used in another run"
+              many="This file was already used in other runs"
+            />
+          </Notice>
+        </div>
+      )}
       {!needsDocument && fields.length === 0 && <p>This workflow needs no input.</p>}
       <div className="flex flex-wrap justify-end gap-2 pt-1">
         {examples.length > 0 && (
@@ -149,7 +171,7 @@ function StartForm({
         )}
         <Button onClick={onClose}>Close</Button>
         <Button type="submit" tone="primary" busy={start.isPending}>
-          Start run
+          {earlier.length > 0 ? 'Start anyway' : 'Start run'}
         </Button>
       </div>
     </form>

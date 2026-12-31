@@ -6,19 +6,20 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import DBAPIError
 
 from paperline.ai.mock import MockProvider
 from paperline.engine.worker import Worker
 from paperline.nodes.registry import build_handlers
 from paperline.persistence.database import SessionFactory
+from paperline.persistence.models import WorkflowVersion
 from paperline.receiver import Receiver
 from paperline.settings import Settings
 from tests.api.conftest import SignIn, key, publish_graph
 from tests.conftest import WEBHOOK_SECRET
 from tests.engine_support import FAST, work
-from tests.graphs import MANUAL, graph, ref
+from tests.graphs import MANUAL, READ, START, graph, record, ref
 
 API = "/api/v1"
 pytestmark = pytest.mark.integration
@@ -150,3 +151,94 @@ def test_a_test_message_reports_what_happened(
     result = admin.post(path).json()
     assert result["delivered"] is False
     assert "WEBHOOK_SECRET_TEST" in result["message"]
+
+
+def test_the_approver_sees_what_a_rejection_starts(
+    sign_in: SignIn, address: str, receiver: Receiver, run_worker: Callable[[], object]
+) -> None:
+    """A "no" can also save a record and send a message. Nobody should learn that afterwards."""
+    admin, operator, approver = sign_in("administrator"), sign_in("operator"), sign_in("approver")
+    value = flow(register(admin, address)["id"])
+    nodes = {
+        "start": MANUAL,
+        "approve": ("approval", value.nodes[1].config),
+        "send": ("webhook.send", value.nodes[2].config),
+        "note": record(),
+        "tell": ("webhook.send", value.nodes[2].config | {"data": {"answer": "no"}}),
+    }
+    edges = ["start.out > approve", "approve.approved > send", "approve.rejected > note",
+             "note.out > tell"]  # fmt: skip
+    workflow_id = publish_graph(operator, admin, graph(nodes, *edges))
+    _, request = start_and_ask(operator, approver, workflow_id, run_worker)
+    after = {
+        name: [(item["step"], item["kind"]) for item in request[name]]
+        for name in ("consequences", "consequences_of_rejection")
+    }
+    assert after == {
+        "consequences": [("Send", "webhook")],
+        "consequences_of_rejection": [("Note", "record"), ("Tell", "webhook")],
+    }
+    body = {"decision": "rejected", "payload_hash": request["payload_hash"], "comment": "No"}
+    approver.post(f"{API}/approvals/{request['id']}/decision", json=body)
+    run_worker()
+    assert [message.data for message in receiver.messages.values()] == [{"answer": "no"}]
+
+
+def test_a_message_of_a_repeated_run_says_what_it_repeats(
+    sign_in: SignIn, address: str, receiver: Receiver, run_worker: Callable[[], object]
+) -> None:
+    admin, operator = sign_in("administrator"), sign_in("operator")
+    config = {"destination_id": register(admin, address)["id"], "data": {"a": ref("start.amount")}}
+    value = graph({"start": MANUAL, "send": ("webhook.send", config)}, "start.out > send")
+    path = f"{API}/workflows/{publish_graph(operator, admin, value)}/runs"
+    first = operator.post(path, json={"input": {"amount": "1"}}, headers=key()).json()["id"]
+    run_worker()
+    operator.post(f"{API}/runs/{first}/rerun", headers=key())
+    run_worker()
+    # A new run is a new message with a new ID, on purpose. The receiver can see the connection.
+    assert [message.rerun_of for message in receiver.messages.values()] == [None, first]
+
+
+class TestAnOldVersionWithWeakerRules:
+    """Published by 1.0.0, which did not see that a document decides about this webhook."""
+
+    @pytest.fixture
+    def workflow_id(self, sign_in: SignIn, address: str) -> str:
+        admin = sign_in("administrator")
+        fixed = {"destination_id": register(admin, address)["id"], "data": {"pay": "now"}}
+        nodes = {"start": START, "read": READ, "send": ("webhook.send", fixed)}
+        self.unsafe = graph(nodes, "start.out > read", "read.out > send").model_dump(mode="json")
+        safe = graph(nodes, "start.out > read", "start.out > send")
+        return publish_graph(sign_in("operator"), admin, safe)
+
+    def spoil(self, factory: SessionFactory) -> None:
+        with factory.begin() as session:
+            session.execute(text("ALTER TABLE workflow_versions DISABLE TRIGGER USER"))
+            session.execute(update(WorkflowVersion).values(graph=self.unsafe))
+
+    def start(self, operator: TestClient, workflow_id: str) -> Any:
+        file = {"file": ("a.txt", b"some text")}
+        document = operator.post(f"{API}/documents", files=file).json()["id"]
+        path = f"{API}/workflows/{workflow_id}/runs"
+        return operator.post(path, json={"document_id": document}, headers=key())
+
+    def test_it_cannot_be_started(
+        self, sign_in: SignIn, session_factory: SessionFactory, workflow_id: str
+    ) -> None:
+        self.spoil(session_factory)
+        response = self.start(sign_in("operator"), workflow_id)
+        assert (response.status_code, response.json()["code"]) == (409, "VERSION_NOT_SAFE")
+
+    def test_a_run_that_has_started_before_the_update_sends_nothing(
+        self, sign_in: SignIn, session_factory: SessionFactory, workflow_id: str,
+        receiver: Receiver, settings: Settings,
+    ) -> None:  # fmt: skip
+        operator = sign_in("operator")
+        run = self.start(operator, workflow_id).json()["id"]
+        self.spoil(session_factory)
+        handlers = build_handlers(settings, MockProvider())
+        work(Worker(session_factory, handlers, FAST, storage_dir=settings.storage_dir))
+        assert operator.get(f"{API}/runs/{run}").json()["error_code"] == "NOT_APPROVED"
+        assert receiver.messages == {}
+        with session_factory() as session:
+            assert session.scalar(select(WorkflowVersion.id)) is not None

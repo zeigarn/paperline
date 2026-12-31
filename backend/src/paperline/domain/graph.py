@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 MAX_NODES = 50
 MAX_EDGES = 100
+LONGEST_TIMEOUT = 1800
 
 NodeId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
 Slug = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
@@ -30,7 +31,7 @@ class Node(Strict):
     config: dict[str, JsonValue] = Field(default_factory=dict)
     position: Position = Field(default_factory=Position)
     # None means: use the default of the node type.
-    timeout_seconds: int | None = Field(default=None, ge=1, le=600)
+    timeout_seconds: int | None = Field(default=None, ge=1, le=LONGEST_TIMEOUT)
     max_attempts: int | None = Field(default=None, ge=1, le=10)
 
 

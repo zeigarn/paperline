@@ -1,7 +1,8 @@
 # API
 
 The interface uses the same public API that is described here. The complete description is
-[`openapi.json`](openapi.json). A running installation shows it at `/api/docs`.
+[`openapi.json`](openapi.json). A running installation shows it at `/api/docs`, without loading
+anything from another server.
 
 ## Conventions
 
@@ -27,6 +28,14 @@ run. The same key with other content is a `409`.
 
 **Saving a draft** needs `If-Match` with the revision that was read. If somebody else has saved in
 between, the answer is `412` and nothing is overwritten.
+
+**Deciding a request** needs the `payload_hash` of the request that was read. If `similar` contains requests
+with `needs_confirmation`, an approval also needs their IDs in `confirmed_repeats` and a `comment`. If an ID is
+missing, the answer is a `409` with the code `REPEATED_CASE`, also if the other request was approved only a
+moment ago. Without a comment it is `REPEAT_NEEDS_REASON`.
+
+**Uploading a document** always stores it. `used_in` of the answer lists the runs that used a file with the
+same bytes.
 
 **Lists** have a cursor: pass `next_cursor` as `cursor` to get the next page. Page numbers would skip
 or repeat rows while new runs arrive.
@@ -108,5 +117,9 @@ A receiver should:
 3. Store the `webhook-id` together with its own change, and answer 200 to a message that it already
    knows.
 4. Answer within 15 seconds.
+5. If the message contains `rerun_of`, somebody started an earlier run again. This is a new message with a new
+   `webhook-id`. Look for the earlier one before you book or pay something.
+6. Have a rule of its own for what may happen only once, for example one payment for each supplier and
+   invoice number. Paperline warns the approver, but it cannot know what happened elsewhere.
 
 [`receiver.py`](../backend/src/paperline/receiver.py) is a small example.

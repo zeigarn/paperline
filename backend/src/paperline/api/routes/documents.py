@@ -8,8 +8,10 @@ from pydantic import BaseModel
 
 from paperline.api.deps import AppSettings, CurrentUser, Db, allow
 from paperline.api.errors import ApiError, not_found
+from paperline.domain.planner import RunStatus
+from paperline.engine.repeats import runs_with_document
 from paperline.persistence.audit import audit
-from paperline.persistence.models import StoredDocument, User
+from paperline.persistence.models import StoredDocument, User, Workflow
 from paperline.security.files import PDF, RefusedFile, save_upload
 from paperline.security.permissions import Permission
 
@@ -23,6 +25,32 @@ class DocumentOut(BaseModel):
     size_bytes: int
     sha256: str
     created_at: datetime
+
+
+class RunWithDocument(BaseModel):
+    """Another run that used a file with the same bytes."""
+
+    run_id: UUID
+    workflow: str
+    status: RunStatus
+    created_at: datetime
+
+
+class UploadedDocument(DocumentOut):
+    # So that the person who uploads it can stop before a second run starts.
+    used_in: list[RunWithDocument]
+
+
+def used_in(db: Db, sha256: bytes, except_run: UUID | None = None) -> list[RunWithDocument]:
+    return [
+        RunWithDocument(
+            run_id=run.id,
+            workflow=db.get_one(Workflow, run.workflow_id).name,
+            status=RunStatus(run.status),
+            created_at=run.created_at,
+        )
+        for run in runs_with_document(db, sha256, except_run)
+    ]
 
 
 def document_out(document: StoredDocument) -> DocumentOut:
@@ -42,7 +70,7 @@ def upload_document(
     db: Db,
     settings: AppSettings,
     user: User = allow(Permission.DOCUMENT_UPLOAD),
-) -> DocumentOut:
+) -> UploadedDocument:
     try:
         saved = save_upload(
             file.file, file.filename, settings.storage_dir, settings.max_upload_bytes
@@ -65,7 +93,9 @@ def upload_document(
         (settings.storage_dir / saved.storage_key).unlink(missing_ok=True)
         raise
     audit(db, user.id, "document.uploaded", "document", document.id, size=saved.size_bytes)
-    return document_out(document)
+    return UploadedDocument(
+        **document_out(document).model_dump(), used_in=used_in(db, document.sha256)
+    )
 
 
 @router.get("/{document_id}")

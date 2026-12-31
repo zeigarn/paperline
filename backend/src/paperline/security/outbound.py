@@ -16,7 +16,7 @@ import socket
 import ssl
 import threading
 import time
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
@@ -133,10 +133,12 @@ def post(
     timeout: float,
     allowed_private: Collection[str] = (),
     certificates: ssl.SSLContext | None = None,
+    before_sending: Callable[[], None] = lambda: None,
 ) -> Answer:
     """Sends the request once. The content of the answer is not read: nobody should rely on it.
 
     `timeout` is the limit for everything together, from the lookup of the name to the answer.
+    `before_sending` is the last chance to stop: it can raise when the connection is already open.
     """
     end = time.monotonic() + timeout
     url, private = parse(address, allowed_private)
@@ -145,7 +147,7 @@ def post(
     host = url.raw_host.decode("ascii")
     pinned = url.copy_with(host=_resolve(host, port, private, timeout))
     client = httpx.Client(
-        transport=DeadlineTransport(end - time.monotonic(), certificates),
+        transport=DeadlineTransport(end - time.monotonic(), certificates, before_sending),
         trust_env=False,
         follow_redirects=False,
         timeout=timeout,

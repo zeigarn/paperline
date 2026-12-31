@@ -9,6 +9,7 @@ import {
   destination,
   overview,
   run,
+  similar,
   step,
   stepNumbers,
   system,
@@ -68,6 +69,15 @@ const pages: [string, string, Routes, RegExp | string][] = [
     '/approvals/a1',
     { 'GET /api/v1/auth/me': signedIn('approver'), 'GET /api/v1/approvals/a1': approval() },
     'Confirm the topic',
+  ],
+  [
+    'approval of a repeated case',
+    '/approvals/a1',
+    {
+      'GET /api/v1/auth/me': signedIn('approver'),
+      'GET /api/v1/approvals/a1': approval({ similar: [similar()], unique_by: ['topic'] }),
+    },
+    'This was already approved once',
   ],
   ['workflows', '/workflows', { 'GET /api/v1/workflows': [workflow] }, 'Workflows'],
   [

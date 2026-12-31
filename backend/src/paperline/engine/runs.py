@@ -1,7 +1,7 @@
 """What people can do with runs: start, cancel, and decide an approval."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Literal
 from uuid import UUID
 
@@ -13,6 +13,7 @@ from paperline.domain.graph import Graph
 from paperline.domain.inputs import InvalidInput, read_input
 from paperline.domain.node_types import NODE_TYPES, ManualTrigger
 from paperline.domain.planner import FINAL_RUN, NodeStatus, RunStatus
+from paperline.engine.repeats import find_similar, lock_case
 from paperline.engine.transitions import (
     cancel,
     continue_run,
@@ -171,6 +172,7 @@ def decide_approval(
     decision: Literal["approved", "rejected"],
     payload_hash: str,
     comment: str,
+    confirmed_repeats: Collection[UUID] = (),
 ) -> ApprovalRequest | None:
     """Records a decision about exactly the payload that the approver saw, and continues the run."""
     found = session.execute(
@@ -202,11 +204,17 @@ def decide_approval(
             "conflict",
         )
 
+    repeats: list[str] = []
+    if decision == "approved":
+        repeats = _confirm_repeats(session, approval, run, confirmed_repeats, comment)
+
     approval.status = decision
     approval.decided_by = user.id
     approval.decided_at = func.now()
     approval.comment = comment
     data: dict[str, object] = {"decision": decision, "by": str(user.id), "hash": payload_hash}
+    if repeats:
+        data["confirmed_repeats"] = repeats
     log(session, run_id, "approval_decided", node=node, data=data)
     output = {
         "decision": decision,
@@ -216,6 +224,34 @@ def decide_approval(
     }
     resume_after_decision(session, run, node, output, decision)
     return approval
+
+
+def _confirm_repeats(
+    session: Session,
+    approval: ApprovalRequest,
+    run: Run,
+    confirmed: Collection[UUID],
+    comment: str,
+) -> list[str]:
+    """Refuses to approve a case a second time, unless the approver knows about the first time."""
+    lock_case(session, approval, run)
+    # After the lock: this sees what the other approver has decided a moment ago.
+    earlier = {
+        item.approval.id for item in find_similar(session, approval, run) if item.needs_confirmation
+    }
+    if not earlier <= set(confirmed):
+        raise Refused(
+            "REPEATED_CASE",
+            "The same case was approved before. Load the request again and check the earlier one.",
+            "conflict",
+        )
+    if earlier and not comment:
+        raise Refused(
+            "REPEAT_NEEDS_REASON",
+            "Say in the comment why the same case is approved again.",
+            "conflict",
+        )
+    return sorted(str(item) for item in earlier)
 
 
 def approved_values(payload: str) -> dict[str, object]:

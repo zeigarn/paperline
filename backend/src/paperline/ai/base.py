@@ -1,5 +1,6 @@
 """The interface between the engine and a language model. It has no tools and no side effects."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -13,6 +14,8 @@ class AiRequest:
     timeout_seconds: float
     # The document alone. The mock uses it to find its stored answer.
     source: str
+    # Called when the connection is ready, before the document is sent. It raises to prevent that.
+    before_sending: Callable[[], None] = lambda: None
 
 
 @dataclass(frozen=True)

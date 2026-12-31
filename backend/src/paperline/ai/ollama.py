@@ -1,7 +1,7 @@
 """A model on our own hardware, through the HTTP interface of Ollama."""
 
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import httpx
@@ -33,11 +33,13 @@ class OllamaProvider:
         # For messages, which everybody can read: without a user name and a password.
         self._shown_url = str(httpx.URL(url).copy_with(userinfo=b""))
 
-    def _client(self, seconds: float) -> httpx.Client:
+    def _client(
+        self, seconds: float, before_sending: Callable[[], None] = lambda: None
+    ) -> httpx.Client:
         """For one request that takes at most `seconds`, however slowly the answer arrives."""
         return httpx.Client(
             base_url=self._url,
-            transport=DeadlineTransport(seconds),
+            transport=DeadlineTransport(seconds, before_sending=before_sending),
             # A proxy from the environment must never see the documents.
             trust_env=False,
             follow_redirects=False,
@@ -68,7 +70,7 @@ class OllamaProvider:
         }
         try:
             with (
-                self._client(request.timeout_seconds) as http,
+                self._client(request.timeout_seconds, request.before_sending) as http,
                 http.stream("POST", "/api/chat", json=body) as response,
             ):
                 if response.status_code != 200:

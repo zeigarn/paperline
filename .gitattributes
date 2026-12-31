@@ -8,3 +8,4 @@ backend/uv.lock linguist-generated=true
 frontend/package-lock.json linguist-generated=true
 frontend/src/api/schema.d.ts linguist-generated=true
 docs/openapi.json linguist-generated=true
+backend/src/paperline/api/swagger/swagger-ui* linguist-vendored=true -diff

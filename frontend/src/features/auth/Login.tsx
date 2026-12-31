@@ -25,7 +25,7 @@ export function Login() {
       <div className="mx-auto flex w-full max-w-[30rem] flex-col justify-center px-6 py-12">
         <p className="text-[1.75rem] tracking-[-0.018em]">Paperline</p>
         <h1 className="mt-10 text-[2.75rem] leading-[1.02] sm:text-[3.75rem]">
-          Nothing leaves the office unsigned
+          No model decides what leaves the office
         </h1>
         <p className="mt-5 text-[1.1875rem] text-ink-soft">
           Models read your documents and propose values. Rules check them. A person decides.

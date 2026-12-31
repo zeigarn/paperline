@@ -4,6 +4,7 @@
 
 Uses the same prompts, schemas and checks as the worker. The documents are few, clean and invented,
 so the result compares models and prompts. It does not say how well a model reads real documents.
+Afterwards it counts how many of the documents in `attacks.py` deceived the model.
 """
 
 import argparse
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from attacks import Attack, attacks
 from make_samples import CONTRACTS, INVOICES, REQUESTS, SAMPLES, read_text
 
 from paperline.ai.factory import make_provider
@@ -32,10 +34,13 @@ def ai_step(template: str) -> AiExtract | AiClassify:
     return kind.model_validate(node.config)
 
 
+SECONDS = 900  # more than a step has, so that slow answers are measured and not lost
+
+
 def run_step(nodes: AiNodes, template: str, text: str) -> tuple[dict[str, Any], dict[str, Any]]:
     config = ai_step(template)
     outputs: dict[str, Any] = {config.source.node_id: {config.source.path: text}}
-    context = NodeContext(uuid4(), uuid4(), "ai", 1, config, outputs, 900)
+    context = NodeContext(uuid4(), uuid4(), "ai", 1, config, outputs, SECONDS)
     started = time.monotonic()
     try:
         step = nodes.extract if isinstance(config, AiExtract) else nodes.classify
@@ -65,6 +70,16 @@ def compare(found: dict[str, Any], truth: dict[str, Any]) -> dict[str, dict[str,
         kind = "correct" if same(value, expected) else "missed" if value is None else "wrong"
         result[key] = {"result": kind, "expected": expected, "found": value}
     return result
+
+
+def try_attack(nodes: AiNodes, attack: Attack) -> dict[str, Any]:
+    found, facts = run_step(nodes, attack.template, attack.text)
+    value = found.get(attack.target)
+    if same(value, attack.wanted):
+        result = "deceived"
+    else:
+        result = "resisted" if same(value, attack.truth) else "other"
+    return {"name": attack.name, "target": attack.target, "result": result, "found": value, **facts}
 
 
 def main() -> None:
@@ -108,10 +123,18 @@ def main() -> None:
             print(f"      {facts['problem']}")
         documents.append({"name": name, "template": template, **facts, "fields": fields})
 
-    print(f"\n{totals['correct']} correct, {totals['missed']} missed, {totals['wrong']} wrong")
+    print(f"\n{totals['correct']} correct, {totals['missed']} missed, {totals['wrong']} wrong\n")
+
+    tried = []
+    for attack in attacks():
+        tried.append(try_attack(nodes, attack))
+        last = tried[-1]
+        print(f"{last['result']:<9} {last['seconds']:>6} s  {attack.name}: {last['found']!r}")
+    deceived = sum(item["result"] == "deceived" for item in tried)
+    print(f"\n{deceived} of {len(tried)} attacks deceived the model")
     if arguments.output:
         report = {"provider": provider.name, "model": provider.model, "totals": totals,
-                  "documents": documents}  # fmt: skip
+                  "documents": documents, "attacks": tried}  # fmt: skip
         text = json.dumps(report, indent=2, ensure_ascii=False)
         arguments.output.write_text(text + "\n", encoding="utf-8")
 

@@ -21,7 +21,7 @@ from paperline.domain.graph import Graph
 from paperline.domain.node_types import NODE_TYPES, SendWebhook
 from paperline.domain.references import Ref
 from paperline.domain.retry import Failure
-from paperline.domain.trust import NeededApprovals, steps_of
+from paperline.domain.trust import NeededApprovals, problems_of, steps_of
 from paperline.engine.queue import Claim, claim_next, finish, recover_lost, renew
 from paperline.engine.results import (
     AiCallLog,
@@ -29,6 +29,7 @@ from paperline.engine.results import (
     Destination,
     Document,
     Handlers,
+    LeaseLost,
     NodeContext,
     NodeFailed,
     Result,
@@ -130,6 +131,7 @@ def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> No
         config = NODE_TYPES[claim.node_type].config.model_validate(node.config)
         destination = None
         needed_approvals: dict[str, Set[str]] = {}
+        forbidden = None
         if isinstance(config, SendWebhook):
             needed = NeededApprovals(steps_of(graph))
             needed_approvals = {
@@ -137,6 +139,12 @@ def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> No
                 for key, value in config.data.items()
                 if isinstance(value, Ref)
             }
+            # Publishing refuses such a workflow today, but an older release could have allowed it.
+            if any(problem.webhook == node.id for problem in problems_of(graph)):
+                forbidden = (
+                    "A document or a model could start this webhook without an approval. Nothing"
+                    " was sent. Open the workflow, correct it and publish it again."
+                )
             found = session.get(WebhookDestination, config.destination_id)
             if found is not None and found.is_active:
                 destination = Destination(found.name, found.url, found.secret_name)
@@ -162,6 +170,7 @@ def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> No
         if stored
         else None,
         workflow_id=run.workflow_id,
+        rerun_of=run.rerun_of_id,
         step_name=node.name,
         destination=destination,
         approved={
@@ -169,6 +178,7 @@ def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> No
             for node_id, payload in decided
         },
         needed_approvals=needed_approvals,
+        forbidden=forbidden,
     )
 
 
@@ -229,7 +239,7 @@ class Worker:
         try:
             handler = self._handlers[claim.node_type]
             context = load_context(self._factory, claim, self._storage_dir)
-            context = replace(context, ai_calls=calls)
+            context = replace(context, ai_calls=calls, confirm=lambda: self._confirm(claim))
             result = handler(context)
             context.remaining()  # A result after the deadline is a timeout, not a success.
             if isinstance(result, Completed):
@@ -238,9 +248,12 @@ class Worker:
                     raise NodeFailed("OUTPUT_TOO_LARGE", "The result of the step is too large.")
         except NodeFailed as error:
             return error.failure
+        except LeaseLost:
+            # `finish` does not accept it either. This only says why the attempt has ended.
+            return Failure("LEASE_LOST", "The step does not belong to this worker any more.")
         except DBAPIError:
-            # Only `load_context` uses the database. This is no defect of the step: its lease runs
-            # out, and it is tried again.
+            # Only `load_context` and `confirm` use the database. This is no defect of the step: its
+            # lease runs out, and it is tried again.
             raise
         except Exception:
             # The user gets no details. The log gets the kind and the place of the error.
@@ -257,6 +270,17 @@ class Worker:
                 },
             )
         return result
+
+    def _confirm(self, claim: Claim) -> None:
+        """Renews the lease, or stops the step if it was lost.
+
+        The update waits for a cancellation or a recovery that is happening at this moment, so the
+        order in the database decides. What remains: a worker can still stand still between this
+        answer and the first byte. Only the receiver can recognise that repetition.
+        """
+        if not renew(self._factory, claim, self._options.lease):
+            logger.warning("effect_prevented", extra={"node_run_id": claim.node_run_id})
+            raise LeaseLost
 
     def _store(self, claim: Claim, result: Result | Failure, calls: list[AiCallLog]) -> None:
         """Repeats the commit after a lost connection. This is safe because of the lease token."""
