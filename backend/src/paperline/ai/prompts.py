@@ -1,10 +1,12 @@
 """Prompts. Change the version with every change of the text, so that old runs stay explainable."""
 
 import hashlib
+import json
+from typing import Any
 
 from paperline.domain.node_types import AiClassify, AiExtract
 
-PROMPT_VERSION = "2026-12-1"
+PROMPT_VERSION = "2026-12-2"
 
 _RULES = """\
 You read one document and answer with JSON only.
@@ -46,6 +48,12 @@ def classification_prompt(config: AiClassify, source: str) -> tuple[str, str]:
     ]
     task = "Choose exactly one label for the document:\n" + "\n".join(lines)
     return _task(source, task, config.instructions)
+
+
+def with_schema(system: str, schema: dict[str, Any]) -> str:
+    """A provider can force the form of the answer, but only the text tells what a field means."""
+    text = json.dumps(schema, ensure_ascii=False)
+    return f"{system}\n\nThe answer must follow this JSON Schema:\n{text}"
 
 
 def repair_prompt(prompt: str, answer: str, problems: str) -> str:

@@ -12,6 +12,7 @@ from paperline.ai.prompts import (
     classification_prompt,
     extraction_prompt,
     repair_prompt,
+    with_schema,
 )
 from paperline.domain.node_types import AiClassify, AiExtract
 from paperline.engine.results import AiCallLog, Completed, NodeContext, NodeFailed, storable
@@ -42,6 +43,7 @@ class AiNodes:
     ) -> dict[str, JsonValue]:
         """Asks once, and once more with the list of problems if the answer is not valid."""
         schema = model.model_json_schema()
+        system = with_schema(system, schema)
         text, values, problems = self._call(context, model, AiRequest(
             system, prompt, schema, context.remaining(), source
         ))  # fmt: skip

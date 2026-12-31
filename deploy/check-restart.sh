@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks with the running containers that no work is lost if every process stops.
-# Needs: docker compose --profile demo up --detach --wait, curl, jq
+# Needs: the running containers with demo data, curl and jq
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a && . ./.env && set +a
@@ -39,12 +39,12 @@ sleep 3
 
 echo "2. Kill everything, also the database. Start again."
 docker compose kill
-docker compose --profile demo up --detach --wait --scale worker=3
+docker compose up --detach --wait --scale worker=3
 wait_for "$run" waiting
 
 echo "3. Kill everything while the run waits for a person."
 docker compose kill
-docker compose --profile demo up --detach --wait --scale worker=3
+docker compose up --detach --wait --scale worker=3
 [ "$(status "$run")" = waiting ]
 
 echo "4. A person decides, and the run ends."
