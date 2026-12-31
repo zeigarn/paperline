@@ -100,10 +100,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: cp .env.example .env
-      - run: docker compose build
+      - name: The quickstart of the README
+        run: |
+          cp .env.example .env
+          docker compose --profile demo up --build --detach
+          [ "$(docker wait paperline-seed-1)" = 0 ]
       - run: docker compose up --detach --wait --scale worker=3 api web worker receiver
-      - run: docker compose run --rm seed
       - uses: actions/setup-node@v7
         with:
           node-version: 24

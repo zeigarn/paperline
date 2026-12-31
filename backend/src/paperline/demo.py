@@ -24,7 +24,8 @@ from paperline.security.passwords import hash_password
 from paperline.settings import Settings
 from paperline.templates import load_templates
 
-RECEIVER = "receiver:9000"
+# In Compose, and without it: "paperline demo-receiver"
+RECEIVERS = ("receiver:9000", "127.0.0.1:9000")
 
 DEMO_USERS = {
     "administrator": ("admin@paperline.example", "Ada Admin"),
@@ -99,12 +100,14 @@ def seed(factory: SessionFactory, settings: Settings, samples: Path) -> str:
 
 
 def _add_receiver(session: Session, settings: Settings, admin: UUID) -> UUID | None:
-    """Only if the demo receiver of Compose is allowed. Without it, every webhook would fail."""
-    if RECEIVER not in settings.webhook_allowed_private_hosts:
+    """Only if the demo receiver is allowed. Without it, every webhook would fail."""
+    allowed = settings.webhook_allowed_private_hosts
+    receiver = next((host for host in RECEIVERS if host in allowed), None)
+    if receiver is None:
         return None
     destination = WebhookDestination(
         name="Demo accounting",
-        url=f"http://{RECEIVER}/invoices",
+        url=f"http://{receiver}/invoices",
         secret_name="WEBHOOK_SECRET_DEMO",  # noqa: S106 - the name of a variable
         created_by=admin,
     )
