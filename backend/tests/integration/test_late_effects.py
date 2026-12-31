@@ -12,6 +12,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import timedelta
+from typing import Any
 from uuid import UUID
 
 import httpcore
@@ -20,14 +21,17 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import OperationalError
 
 from paperline import deadline
+from paperline.ai.ollama import OllamaProvider
 from paperline.engine.queue import recover_lost
 from paperline.engine.runs import cancel_run
 from paperline.engine.worker import Worker
+from paperline.nodes.ai import AiNodes
 from paperline.nodes.webhook import WebhookSender
 from paperline.persistence.database import SessionFactory
 from paperline.persistence.models import NodeAttempt, NodeRun, WebhookDestination
 from paperline.receiver import Receiver
 from paperline.security import outbound
+from tests.ai.test_ollama import FakeOllama, piece, send
 from tests.conftest import BACKEND, WEBHOOK_SECRET
 from tests.engine_support import (
     FAST,
@@ -261,3 +265,56 @@ def test_a_frozen_process_does_not_send_after_it_wakes_up(
     with session_factory() as session:
         late = text("SELECT count(*) FROM run_events WHERE event_type = 'late_result_discarded'")
         assert session.scalar(late) == 1
+
+
+@pytest.fixture
+def ollama() -> Iterator[FakeOllama]:
+    fake = FakeOllama()
+    yield fake
+    fake.server.shutdown()
+    fake.server.server_close()
+
+
+@pytest.fixture
+def reading(session_factory: SessionFactory) -> UUID:
+    """A run whose next step asks a model."""
+    config = {"source": ref("start.amount"), "fields": [{"key": "total", "type": "decimal"}]}
+    value = graph({"start": MANUAL, "extract": ("ai.extract", config)}, "start.out > extract")
+    user = add_user(session_factory)
+    return start(session_factory, publish(session_factory, value, user), user, amount="12.50")
+
+
+def reader(factory: SessionFactory, ollama: FakeOllama) -> Worker:
+    nodes = AiNodes(OllamaProvider(ollama.url, "test", 4096))
+    return make_worker(factory, ai__extract=nodes.extract)
+
+
+def test_a_model_is_not_asked_to_correct_an_answer_after_a_cancellation(
+    session_factory: SessionFactory, ollama: FakeOllama, reading: UUID
+) -> None:
+    """It would get the document again, and keep the model and the worker busy for nothing."""
+
+    def cancel_and_answer_badly(handler: Any) -> None:
+        if len(ollama.requests) == 1:
+            with session_factory.begin() as session:
+                cancel_run(session, reading)
+        send(handler, piece("{}", done=True, done_reason="stop"))
+
+    ollama.reply = cancel_and_answer_badly
+    reader(session_factory, ollama).run_once()
+    assert len(ollama.requests) == 1
+    assert run_of(session_factory, reading).status == "cancelled"
+
+
+@pytest.mark.parametrize("pause", ["after the connection"], indirect=True)
+def test_a_model_is_not_asked_by_a_replaced_worker(
+    session_factory: SessionFactory, ollama: FakeOllama, reading: UUID, pause: Pause
+) -> None:
+    answer = piece('{"total": "12.50"}', done=True, done_reason="stop")
+    ollama.reply = lambda handler: send(handler, answer)
+    with slow_worker(reader(session_factory, ollama), pause):
+        lose_lease(session_factory)
+        make_due(session_factory)
+        work(reader(session_factory, ollama))
+        assert run_of(session_factory, reading).status == "succeeded"
+    assert len(ollama.requests) == 1

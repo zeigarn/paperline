@@ -214,6 +214,7 @@ class TestApprovals:
                 "value": "12.50",
                 "from_ai": False,
                 "depends_on_ai": False,
+                "failed_check": False,
             }
         ]
 

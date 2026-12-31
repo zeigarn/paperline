@@ -41,7 +41,9 @@ def random_graph(rng: random.Random) -> Graph:
         node = f"n{number}"
         sources = rng.sample(list(nodes), k=min(len(nodes), rng.choice([1, 1, 2, 3])))
         # Most ways go on from the latest step. Otherwise nearly all graphs would be refused.
-        sources = list({*sources[1:], rng.choice([sources[0], list(nodes)[-1]])})
+        latest = rng.choice([sources[0], list(nodes)[-1]])
+        # No set: its order changes with every start of Python. A failure could not be repeated.
+        sources = list(dict.fromkeys([*sources[1:], latest]))
         for source in sources:
             ports = PORTS.get(nodes[source][0], ["out"])
             edges += [
@@ -115,7 +117,7 @@ def play(value: Graph, rng: random.Random) -> bool:
 
 def test_no_accepted_workflow_sends_a_value_that_nobody_approved() -> None:
     accepted = sent = 0
-    for seed in range(20_000):
+    for seed in range(40_000):
         rng = random.Random(seed)
         value = random_graph(rng)
         if any(issue.severity == "error" for issue in validate_graph(value)):
@@ -123,5 +125,5 @@ def test_no_accepted_workflow_sends_a_value_that_nobody_approved() -> None:
         accepted += 1
         sent += any([play(value, rng) for _ in range(12)])
     # The test would prove nothing if almost no workflow was accepted.
-    assert accepted > 300, accepted
-    assert sent > 100, sent
+    assert accepted > 600, accepted
+    assert sent > 200, sent

@@ -164,6 +164,14 @@ def depends_on_ai(steps: Steps, ref: Ref) -> bool:
     return is_ai(kind)
 
 
+def check_behind(steps: Steps, ref: Ref) -> str | None:
+    """The step "Check rules" whose result this value is, also if an earlier approval shows it."""
+    kind, config = steps[ref.node_id]
+    if isinstance(config, Approval) and ref.path.startswith("values."):
+        return next((check_behind(steps, shown) for shown in _shown(config, ref)), None)
+    return ref.node_id if kind == "validate" else None
+
+
 def _shown(config: Approval, ref: Ref) -> list[Ref]:
     key = ref.path.removeprefix("values.")
     return [field.value for field in config.fields if field.key == key]

@@ -230,7 +230,10 @@ test('an earlier approval that appears later has to be confirmed too', async () 
   await user.click(await screen.findByRole('checkbox'))
   await user.type(screen.getByLabelText('Comment'), 'A second delivery')
   await user.click(screen.getByRole('button', { name: 'Approve these values' }))
-  current = approval({ ...invoice, similar: [similar(), similar({ approval_id: 'a8' })] })
+  current = approval({
+    ...invoice,
+    similar: [similar(), similar({ approval_id: 'a8', run_id: 'r8' })],
+  })
   await user.click(await screen.findByRole('button', { name: 'Try again' }))
   expect(await screen.findByRole('region', { name: /approved 2 times/ })).toBeVisible()
   expect(screen.getByRole('checkbox', { name: /all 2 earlier runs/ })).not.toBeChecked()
@@ -244,4 +247,60 @@ test('a missing value that would identify the case is not hidden', async () => {
   })
   expect(await screen.findByText(/a value is missing.*Nothing was compared/)).toBeVisible()
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+})
+
+test('a run with two approvals counts once', async () => {
+  open('/approvals/a1', {
+    ...asApprover,
+    'GET /api/v1/approvals/a1': approval({ similar: [similar(), similar({ approval_id: 'a8' })] }),
+  })
+  expect(
+    await screen.findByRole('region', { name: 'This was already approved once' }),
+  ).toBeVisible()
+  expect(screen.getByRole('checkbox', { name: /looked at the earlier run,/ })).toBeVisible()
+})
+
+test('a decision changes the warning of a request that was opened before', async () => {
+  let decided = false
+  const waiting = similar({ status: 'pending', effects: [], needs_confirmation: false })
+  const second = { id: 'a2', step: 'The second one' }
+  const { user } = open('/approvals/a2', {
+    ...asApprover,
+    'GET /api/v1/approvals': () => ({
+      items: decided ? [approval(second)] : [approval(), approval(second)],
+      next_cursor: null,
+    }),
+    'GET /api/v1/approvals/a1': approval(),
+    'GET /api/v1/approvals/a2': () =>
+      approval({ ...second, similar: [decided ? similar() : waiting] }),
+    'POST /api/v1/approvals/a1/decision': () => {
+      decided = true
+      return approval({ status: 'approved', decided_by: person, decided_at: '2026-12-01' })
+    },
+  })
+  await screen.findByText(/waiting for a decision since/)
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('link', { name: /^Approvals/ }))
+  await user.click(await screen.findByRole('link', { name: 'Confirm the topic' }))
+  await user.click(await screen.findByRole('button', { name: 'Approve these values' }))
+  await user.click(await screen.findByRole('link', { name: 'Open requests' }))
+  await user.click(await screen.findByRole('link', { name: 'The second one' }))
+  expect(await screen.findByRole('checkbox')).not.toBeChecked()
+})
+
+test('a failed check is marked whatever its name is, and a value of a model never is', async () => {
+  open('/approvals/a1', {
+    ...asApprover,
+    'GET /api/v1/approvals/a1': approval({
+      fields: [
+        shown({ key: 'summary', label: 'Result', value: 'The sum is wrong.', failed_check: true }),
+        shown({ key: 'check_number', label: 'Check number', value: '4711', from_ai: true }),
+      ],
+    }),
+  })
+  const result = (await screen.findByText('The sum is wrong.')).closest('dd')
+  expect(within(result ?? document.body).getByLabelText('Not passed')).toBeVisible()
+  expect(screen.getByText('4711').closest('mark')).not.toBeNull()
+  expect(screen.getAllByLabelText('Not passed')).toHaveLength(1)
 })

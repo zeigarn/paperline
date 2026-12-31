@@ -17,6 +17,7 @@ from paperline.settings import Settings
 from paperline.templates import load_templates
 from tests.api.conftest import SignIn, key, publish_graph
 from tests.engine_support import FAST, work
+from tests.graphs import READ, graph, ref
 
 pytestmark = pytest.mark.integration
 
@@ -32,14 +33,16 @@ class Office:
         self.operator = sign_in("operator")
         self.approvers = [sign_in("approver"), sign_in("approver")]
         graphs = {template.key: template.graph for template in load_templates()}
-        self.workflow = publish_graph(
-            self.operator, sign_in("administrator"), graphs["invoice-approval"]
-        )
+        self.administrator = sign_in("administrator")
+        self.publish(graphs["invoice-approval"])
         self.values: dict[str, str | None] = dict(VALUES)
         handlers = build_handlers(settings, MockProvider()) | {
             "ai.extract": lambda _: Completed(dict(self.values))
         }
         self.worker = Worker(factory, handlers, FAST, storage_dir=settings.storage_dir)
+
+    def publish(self, value: Any) -> None:
+        self.workflow = publish_graph(self.operator, self.administrator, value)
 
     def upload(self, content: str) -> Any:
         files = {"file": ("invoice.txt", io.BytesIO(content.encode()))}
@@ -141,6 +144,56 @@ def test_doing_it_again_after_a_run_without_an_effect_is_no_repetition(office: O
     assert (found["status"], found["effects"]) == ("approved", [])
     assert not found["needs_confirmation"]
     assert office.decide(second).status_code == 200
+
+
+UPLOAD = ("trigger.document", {})
+SHOW = ("approval", {"fields": [{"key": "text", "label": "Text", "value": ref("read.text")}]})
+
+
+def test_a_run_that_succeeded_without_an_effect_does_not_count(office: Office) -> None:
+    """Otherwise people learn to confirm a warning that means nothing."""
+    keep = ("record.save", {"collection": "refused", "data": {"text": "a fixed text"}})
+    office.publish(
+        graph(
+            {"start": UPLOAD, "read": READ, "check": SHOW, "keep": keep},
+            "start.out > read", "read.out > check", "check.rejected > keep",
+        )
+    )  # fmt: skip
+    office.approve(first := office.start("one"))
+    run = office.operator.get(f"{API}/runs/{office.see(first)['run_id']}").json()
+    assert run["status"] == "succeeded"
+    second = office.start("one")
+    [found] = office.see(second)["similar"]
+    assert (found["effects"], found["needs_confirmation"]) == ([], False)
+    assert office.decide(second).status_code == 200
+
+
+def test_a_webhook_that_certainly_did_not_leave_is_no_effect(office: Office) -> None:
+    path = f"{API}/destinations"
+    body = {"name": "Accounting", "url": "https://accounting.example/", "secret_name": None}
+    target = office.administrator.post(path, json=body).json()["id"]
+    tell = ("webhook.send", {"destination_id": target, "data": {"text": ref("check.values.text")}})
+    office.publish(
+        graph(
+            {"start": UPLOAD, "read": READ, "check": SHOW, "tell": tell},
+            "start.out > read", "read.out > check", "check.approved > tell",
+        )
+    )  # fmt: skip
+    first = office.start("one")
+    off = office.administrator.patch(f"{path}/{target}", json={"is_active": False})
+    assert off.status_code == 200, off.text
+    office.approve(first)
+    run = office.operator.get(f"{API}/runs/{office.see(first)['run_id']}").json()
+    assert run["nodes"][-1]["error_code"] == "DESTINATION_NOT_ACTIVE"
+    [found] = office.see(office.start("one"))["similar"]
+    assert (found["effects"], found["needs_confirmation"]) == ([], False)
+
+
+def test_a_failed_check_is_known_whatever_its_name_is(office: Office) -> None:
+    fields = office.see(office.start("one"))["fields"]
+    assert {field["key"]: field["failed_check"] for field in fields if field["failed_check"]} == {
+        "checks": True
+    }
 
 
 def test_run_again_shows_the_first_run(office: Office) -> None:

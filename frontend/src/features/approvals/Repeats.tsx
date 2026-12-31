@@ -20,18 +20,22 @@ const caseOf = ({ fields, unique_by }: Approval) =>
 export const toConfirm = (approval: Approval) =>
   approval.status === 'pending' ? approval.similar.filter((item) => item.needs_confirmation) : []
 
+/** A run with two approvals happened once, and not twice. */
+export const runsOf = (items: Similar[]) => new Set(items.map((item) => item.run_id)).size
+
 /** Stands above everything else, because it can mean that something is paid twice. */
 export function EarlierApprovals({ approval }: { approval: Approval }) {
   const items = toConfirm(approval)
   if (items.length === 0) return null
+  const times = runsOf(items)
   return (
     <section aria-labelledby="earlier" className="mb-7 xl:mb-5">
       <Notice tone="bad">
         <h2 id="earlier" className="flex items-start gap-2.5 text-[1.1875rem]">
           <TriangleAlert size={20} className="mt-1 shrink-0 text-bad" aria-hidden />
-          {items.length === 1
+          {times === 1
             ? 'This was already approved once'
-            : `This was already approved ${count(items.length, 'time')}`}
+            : `This was already approved ${count(times, 'time')}`}
         </h2>
         <List items={items} approval={approval} />
         <p className="mt-2">Approve it again only if it really has to happen a second time.</p>

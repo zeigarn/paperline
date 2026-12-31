@@ -18,12 +18,24 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from paperline.domain.planner import NodeStatus, RunStatus
-from paperline.persistence.models import ApprovalRequest, NodeRun, Run, StoredDocument
+from paperline.persistence.models import ApprovalRequest, NodeAttempt, NodeRun, Run, StoredDocument
 
 MOST_SHOWN = 20
 
 # `may_be_sent`: it was tried and not confirmed, so the receiver can have it.
 Effect = Literal["saved", "sent", "may_be_sent"]
+# After these errors of a webhook, not one byte of the request has left. With every other error, or
+# with none because the worker was lost, the receiver can have it.
+NOTHING_SENT = (
+    "NOT_APPROVED",
+    "MISSING_VALUE",
+    "DESTINATION_NOT_ACTIVE",
+    "ADDRESS_REFUSED",
+    "NOT_REACHED",
+    "CERTIFICATE_INVALID",
+    "SECRET_MISSING",
+    "SECRET_INVALID",
+)
 
 
 @dataclass(frozen=True)
@@ -36,9 +48,9 @@ class Similar:
 
     @property
     def needs_confirmation(self) -> bool:
-        """Approved, and not known to have ended without any effect."""
-        ended_badly = self.run.status in (RunStatus.FAILED, RunStatus.CANCELLED)
-        return self.approval.status == "approved" and bool(self.effects or not ended_badly)
+        """Approved, and it had an effect or still can have one."""
+        active = self.run.status in (RunStatus.RUNNING, RunStatus.WAITING)
+        return self.approval.status == "approved" and bool(self.effects or active)
 
 
 def lock_case(session: Session, approval: ApprovalRequest, run: Run) -> None:
@@ -97,18 +109,25 @@ def find_similar(session: Session, approval: ApprovalRequest, run: Run) -> list[
 
 def _effects(session: Session, runs: Sequence[UUID]) -> dict[UUID, tuple[Effect, ...]]:
     result: dict[UUID, set[Effect]] = {}
+    # One attempt that may have arrived is enough, also if a later one certainly did not.
+    code = NodeAttempt.error_code
+    may_be_sent = (
+        select(NodeAttempt.id)
+        .where(
+            NodeAttempt.node_run_id == NodeRun.id, or_(code.is_(None), code.not_in(NOTHING_SENT))
+        )
+        .exists()
+    )
     rows = session.execute(
-        select(NodeRun.run_id, NodeRun.node_type, NodeRun.status).where(
-            NodeRun.run_id.in_(runs),
-            NodeRun.node_type.in_(["record.save", "webhook.send"]),
-            NodeRun.attempt_count > 0,
+        select(NodeRun.run_id, NodeRun.node_type, NodeRun.status, may_be_sent).where(
+            NodeRun.run_id.in_(runs), NodeRun.node_type.in_(["record.save", "webhook.send"])
         )
     )
-    for run_id, node_type, status in rows:
+    for run_id, node_type, status, doubtful in rows:
         done = status == NodeStatus.SUCCEEDED
-        if node_type == "webhook.send":
+        if node_type == "webhook.send" and (done or doubtful):
             result.setdefault(run_id, set()).add("sent" if done else "may_be_sent")
-        elif done:
+        elif node_type == "record.save" and done:
             result.setdefault(run_id, set()).add("saved")
     return {run_id: tuple(sorted(found)) for run_id, found in result.items()}
 

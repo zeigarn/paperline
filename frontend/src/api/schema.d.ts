@@ -1480,6 +1480,8 @@ export interface components {
             from_ai: boolean;
             /** Depends On Ai */
             depends_on_ai: boolean;
+            /** Failed Check */
+            failed_check: boolean;
         };
         /**
          * SimilarRequest

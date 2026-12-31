@@ -4240,6 +4240,10 @@
           "depends_on_ai": {
             "type": "boolean",
             "title": "Depends On Ai"
+          },
+          "failed_check": {
+            "type": "boolean",
+            "title": "Failed Check"
           }
         },
         "type": "object",
@@ -4248,7 +4252,8 @@
           "label",
           "value",
           "from_ai",
-          "depends_on_ai"
+          "depends_on_ai",
+          "failed_check"
         ],
         "title": "ShownValue"
       },

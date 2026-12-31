@@ -110,6 +110,7 @@ export const shown = (values: Partial<Schemas['ShownValue']>): Schemas['ShownVal
   value: '',
   from_ai: false,
   depends_on_ai: values.from_ai ?? false,
+  failed_check: false,
   ...values,
 })
 

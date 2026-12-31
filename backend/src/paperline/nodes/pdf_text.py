@@ -43,10 +43,13 @@ def _lower(kind: int, soft: int, hard: int) -> None:
         return
     import resource
 
-    _, current = resource.getrlimit(kind)
-    if current != resource.RLIM_INFINITY:
-        soft, hard = min(soft, current), min(hard, current)
-    resource.setrlimit(kind, (soft, hard))
+    # Both can be set: the first one is effective now, the second one is the most that is allowed.
+    current_soft, current_hard = resource.getrlimit(kind)
+    if current_hard != resource.RLIM_INFINITY:
+        hard = min(hard, current_hard)
+    if current_soft != resource.RLIM_INFINITY:
+        soft = min(soft, current_soft)
+    resource.setrlimit(kind, (min(soft, hard), hard))
 
 
 def _watch_memory(most: int) -> None:

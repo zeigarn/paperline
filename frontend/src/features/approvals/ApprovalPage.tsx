@@ -14,7 +14,7 @@ import { useNotify } from '../../ui/notices'
 import { Lines } from './Lines'
 import { placesOf } from './places'
 import type { Place } from './places'
-import { EarlierApprovals, OtherRequests, toConfirm } from './Repeats'
+import { EarlierApprovals, OtherRequests, runsOf, toConfirm } from './Repeats'
 
 type Approval = Schemas['ApprovalDetail']
 
@@ -26,10 +26,6 @@ export function ApprovalPage() {
     return <ErrorNote error={approval.error} retry={() => void approval.refetch()} />
   return <ApprovalView approval={approval.data} reload={() => void approval.refetch()} />
 }
-
-/** The step "Check rules" answers with this sentence, or with everything that is wrong. */
-const isFailedCheck = ({ key, value }: Approval['fields'][number]) =>
-  /check/i.test(key) && typeof value === 'string' && value !== 'All checks passed.'
 
 const isPdf = (document: Schemas['DocumentOut']) => document.media_type === 'application/pdf'
 
@@ -48,7 +44,7 @@ function ApprovalView({ approval, reload }: { approval: Approval; reload: () => 
       ? fields.filter((field) => field.depends_on_ai && !field.from_ai).map((field) => field.key)
       : [],
   )
-  const failed = new Set(fields.filter(isFailedCheck).map((field) => field.key))
+  const failed = new Set(fields.filter((field) => field.failed_check).map((field) => field.key))
   // Browsers of phones do not show a PDF inside a page, so the text comes first there.
   const [view, setView] = useState<View>(() =>
     document && isPdf(document) && window.matchMedia('(min-width: 48rem)').matches
@@ -201,6 +197,7 @@ function Decide({
   const [comment, setComment] = useState('')
   const [missing, setMissing] = useState<'reason' | 'repeat' | null>(null)
   const repeats = toConfirm(approval).map((item) => item.approval_id)
+  const earlierRuns = runsOf(toConfirm(approval))
   // Belongs to exactly these requests. If another one appears, it has to be confirmed again.
   const [checked, setChecked] = useState('')
   const isChecked = repeats.length > 0 && checked === repeats.join()
@@ -223,6 +220,11 @@ function Decide({
     onSuccess: (result) => {
       queries.setQueryData(['approval', approval.id], result)
       void queries.invalidateQueries({ queryKey: ['approvals'] })
+      // Another request for the same case may be open already, and this decision changes its warning.
+      void queries.invalidateQueries({
+        queryKey: ['approval'],
+        predicate: (query) => query.queryKey[1] !== approval.id,
+      })
       void queries.invalidateQueries({ queryKey: ['run', approval.run_id] })
       notify(result.status === 'approved' ? 'Approved' : 'Rejected')
     },
@@ -254,9 +256,9 @@ function Decide({
               aria-describedby={missing === 'repeat' && !isChecked ? 'unchecked' : undefined}
               onChange={(event) => setChecked(event.target.checked ? repeats.join() : '')}
             />
-            {repeats.length === 1
+            {earlierRuns === 1
               ? 'I have looked at the earlier run, and this has to happen again'
-              : `I have looked at all ${repeats.length} earlier runs, and this has to happen again`}
+              : `I have looked at all ${earlierRuns} earlier runs, and this has to happen again`}
           </label>
           {missing === 'repeat' && !isChecked && (
             <p id="unchecked" className="mt-1 text-small font-medium text-bad">

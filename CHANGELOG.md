@@ -16,8 +16,9 @@ look of the interface. Please read [what to do when updating](docs/operations.md
   approved, or at a value that was rejected. Both are refused
 - A version that was published with one of these ways cannot be started any more, and a waiting run of it
   does not send
-- A worker that had lost its step, or whose run was cancelled, could still send a webhook. It now asks the
-  database after connecting and before the first byte. A very short gap remains and is documented
+- A worker that had lost its step, or whose run was cancelled, could still send a webhook, or a document to
+  the model. It now asks the database after connecting and before the first byte. A very short gap remains
+  and is documented
 - On Linux, the process that reads PDF files could read the environment of the worker with its keys
 - `/api/docs` does not load anything from a public CDN any more
 
@@ -55,6 +56,7 @@ look of the interface. Please read [what to do when updating](docs/operations.md
   Before, every file was called damaged
 - A damaged file, too much memory, too much time, a crash of the reader and a server without limits have
   different messages
+- A failed check is marked on the approval page whatever the name of its value is
 - If a page of the interface cannot be loaded, for example after an update, the rest stays usable
 - A double click on “Create workflow” makes one workflow
 - A dialog starts in its first field and gives the focus back when it closes

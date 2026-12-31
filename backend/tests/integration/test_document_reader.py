@@ -134,11 +134,13 @@ class TestLimitsOfTheKernel:
         assert _why(done.returncode) == "TIMEOUT"
 
     @pytest.mark.skipif(sys.platform == "darwin", reason="macOS refuses this limit")
-    def test_a_lower_limit_of_the_system_is_kept(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("hard", ["700 * 1024**2", "resource.RLIM_INFINITY"])
+    def test_a_lower_limit_of_the_system_is_kept(self, tmp_path: Path, hard: str) -> None:
         """Raising it is not allowed. 1.0.0 tried it, and called every healthy PDF damaged."""
-        before = "import resource; resource.setrlimit(resource.RLIMIT_AS, (700 * 1024**2,) * 2)"
-        after = "limit_resources(5, 1024**3); print(resource.getrlimit(resource.RLIMIT_AS))"
-        assert in_child(after, before).stdout.strip() == str((700 * 1024**2,) * 2)
+        limit = f"(700 * 1024**2, {hard})"
+        before = f"import resource; resource.setrlimit(resource.RLIMIT_AS, {limit})"
+        after = "limit_resources(5, 1024**3); print(resource.getrlimit(resource.RLIMIT_AS)[0])"
+        assert in_child(after, before).stdout.strip() == str(700 * 1024**2)
 
         import resource
 

@@ -90,7 +90,7 @@ already finished then depends on timing.
 1. **Take it** in a short transaction: `FOR UPDATE SKIP LOCKED` finds one due step that nobody else
    is taking. It gets a new random token and a lease of 30 seconds.
 2. **Execute it** without an open transaction. A second thread renews the lease every 10 seconds.
-3. **Ask once more before an effect.** A request to another system connects first. Before its first
+3. **Ask once more before an effect.** A request to a webhook or to a model connects first. Before its first
    byte, the worker renews the lease in the database. If the step was taken over or the run was
    cancelled, it closes the connection and sends nothing.
 4. **Store the result** in one transaction: lock the run, compare the token, store the result
@@ -164,7 +164,7 @@ Two requests belong to the same case if one of these is true:
 - Their documents have **the same bytes** (SHA-256). This needs no configuration.
 - **The values that identify the case are the same.** The author of a workflow chooses them in the
   settings of the approval, for example the supplier and the invoice number. Only letters and digits are
-  compared: "S.r.l." is the same as "SRL". So 1/23 and 12/3 count as the same number too, because a
+  compared: "S.r.l." is the same as "SRL". Numbers count by their value: 1250 is the same as 1250.00. So 1/23 and 12/3 count as the same number too, because a
   question too many is better than an invoice that is paid twice. If one of the values is missing, the page says that it could not
   compare.
 
@@ -172,7 +172,7 @@ Two requests belong to the same case if one of these is true:
 | --- | --- |
 | was approved, and something was saved, sent or perhaps sent | Confirm exactly this earlier request, and write a reason |
 | was approved, and its run is still active | The same |
-| was approved, but the run ended without any effect | Nothing. The page shows it |
+| was approved, but the run ended and certainly nothing was saved or sent | Nothing. The page shows it |
 | was rejected, or waits for a decision | Nothing. The page shows it |
 
 So paying twice by mistake and doing something again on purpose are different: the second one leaves a
@@ -185,7 +185,8 @@ earlier run had an effect.
 What this does not find: the same invoice as another file **with another number or supplier**, for example
 because the model read it wrongly. Requests from before version 1.0.1 are found only by their file. A
 workflow that was published before has no identifying values until somebody chooses them and publishes it
-again.
+again. **If the identifying values of a workflow are changed later**, or another workflow uses other names
+for them, earlier requests are found only by their file too.
 
 ## Where the promises are tested
 

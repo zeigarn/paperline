@@ -17,7 +17,7 @@ from paperline.api.schemas import Body, Cursor, Limit, LongText, Page, PersonOut
 from paperline.domain.graph import Graph, Topology
 from paperline.domain.node_types import Approval, SaveRecord, SendWebhook
 from paperline.domain.planner import NodeStatus
-from paperline.domain.trust import depends_on_ai, is_proposal, steps_of
+from paperline.domain.trust import check_behind, depends_on_ai, is_proposal, steps_of
 from paperline.engine.repeats import MOST_SHOWN, Effect, find_similar
 from paperline.engine.runs import Refused, decide_approval
 from paperline.persistence.audit import audit
@@ -58,6 +58,8 @@ class ShownValue(BaseModel):
     from_ai: bool
     # Also true for the result of a rule or a branch that looked at a proposal.
     depends_on_ai: bool
+    # The result of a step "Check rules" that found something wrong.
+    failed_check: bool
 
 
 class Consequence(BaseModel):
@@ -231,6 +233,15 @@ def _detail(db: Db, approval_id: UUID, user: User) -> ApprovalDetail:
     assert isinstance(config, Approval)
     sources = {field.key: field.value for field in config.fields}
     document = db.get(StoredDocument, run.document_id) if run.document_id else None
+    failed_checks = set(
+        db.scalars(
+            select(NodeRun.node_id).where(
+                NodeRun.run_id == run.id,
+                NodeRun.node_type == "validate",
+                NodeRun.taken_port == "invalid",
+            )
+        )
+    )
     read = db.scalar(
         select(NodeRun.output).where(
             NodeRun.run_id == run.id,
@@ -247,6 +258,7 @@ def _detail(db: Db, approval_id: UUID, user: User) -> ApprovalDetail:
                 **field,
                 from_ai=is_proposal(steps, sources[field["key"]]),
                 depends_on_ai=depends_on_ai(steps, sources[field["key"]]),
+                failed_check=check_behind(steps, sources[field["key"]]) in failed_checks,
             )
             for field in json.loads(approval.payload)["fields"]
         ],

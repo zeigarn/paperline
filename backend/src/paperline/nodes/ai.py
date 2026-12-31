@@ -45,12 +45,12 @@ class AiNodes:
         schema = model.model_json_schema()
         system = with_schema(system, schema)
         text, values, problems = self._call(context, model, AiRequest(
-            system, prompt, schema, context.remaining(), source
+            system, prompt, schema, context.remaining(), source, context.confirm
         ))  # fmt: skip
         if values is None:
             repair = repair_prompt(prompt, text, problems)
             _, values, problems = self._call(context, model, AiRequest(
-                system, repair, schema, context.remaining(), source
+                system, repair, schema, context.remaining(), source, context.confirm
             ))  # fmt: skip
         if values is None:
             raise NodeFailed("AI_INVALID_OUTPUT", "The model gave no usable answer, even when asked"

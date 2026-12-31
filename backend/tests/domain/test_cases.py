@@ -28,6 +28,13 @@ def test_another_number_or_supplier_is_another_case(supplier: str, number: str) 
     assert key(supplier, number) != key("Aurora Carta S.r.l.", "2026/0147")
 
 
+@pytest.mark.parametrize("amount", ["1250", "1250.0", "1250.00", 1250, 1250.0])
+def test_the_same_amount_is_the_same_case(amount: object) -> None:
+    """A model writes the zeros once and leaves them out another time."""
+    assert key("Aurora", amount) == key("Aurora", "1250.00")
+    assert key("Aurora", amount) != key("Aurora", "125.00")
+
+
 def test_letters_of_other_languages_count() -> None:
     small, capital = "Şimşek Kağıt A.Ş.", "ŞİMŞEK KAĞIT AŞ"  # noqa: RUF001
     assert key(small, "1") == key(capital, "1")
