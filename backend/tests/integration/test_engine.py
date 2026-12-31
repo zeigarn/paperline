@@ -213,13 +213,13 @@ class TestApproval:
         run_id, approval = self.waiting(session_factory, user)
         node = nodes_of(session_factory, run_id)["approve"]
         assert (node.lease_token, node.lease_owner) == (None, None)
-        approver = add_user(session_factory, "approver", name="Ada")
+        approver = add_user(session_factory, "approver", name="Nora")
         self.decide(session_factory, approval, approver, comment="Fine")
         # A new worker, as after a restart.
         assert work(make_worker(session_factory)) == 1
         assert run_of(session_factory, run_id).status == "succeeded"
         assert nodes_of(session_factory, run_id)["approve"].output == {
-            "decision": "approved", "decided_by": "Ada", "comment": "Fine",
+            "decision": "approved", "decided_by": "Nora", "comment": "Fine",
             "values": {"total": "12.50"},
         }  # fmt: skip
 

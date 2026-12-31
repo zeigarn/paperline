@@ -28,7 +28,7 @@ from paperline.templates import load_templates
 RECEIVERS = ("receiver:9000", "127.0.0.1:9000")
 
 DEMO_USERS = {
-    "administrator": ("admin@paperline.example", "Ada Admin"),
+    "administrator": ("admin@paperline.example", "Arno Admin"),
     "operator": ("operator@paperline.example", "Omar Operator"),
     "approver": ("approver@paperline.example", "Alba Approver"),
 }
