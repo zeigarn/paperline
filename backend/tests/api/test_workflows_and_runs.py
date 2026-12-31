@@ -112,6 +112,20 @@ class TestRuns:
         assert other.json()["code"] == "IDEMPOTENCY_KEY_REUSED"
         assert self.begin(operator, workflow, headers={}).status_code == 422
 
+    def test_a_repeated_request_finds_its_run_whatever_has_changed_since(
+        self, operator: TestClient, workflow: str, settings: Settings
+    ) -> None:
+        """The first answer was lost. The person must not get an error or start a second run."""
+        settings.max_active_runs_per_user = 1
+        headers = key()
+        first = self.begin(operator, workflow, headers=headers).json()["id"]
+        assert self.begin(operator, workflow).status_code == 429
+        assert self.begin(operator, workflow, headers=headers).json()["id"] == first
+        archived = operator.patch(f"{API}/workflows/{workflow}", json={"archived": True})
+        assert archived.status_code == 200
+        assert self.begin(operator, workflow).json()["code"] == "WORKFLOW_ARCHIVED"
+        assert self.begin(operator, workflow, headers=headers).json()["id"] == first
+
     @pytest.mark.parametrize(
         ("data", "path"),
         [({}, "amount"), ({"amount": "1,234"}, "amount"), ({"amount": 1, "x": 1}, "x")],

@@ -79,7 +79,19 @@ with every role.
 
 ## Receiving webhooks
 
-A webhook is a `POST` with JSON and these headers:
+A webhook is a `POST` with JSON. `data` has the values that are set in the step:
+
+```json
+{
+  "type": "workflow.step",
+  "workflow_id": "01a2c9ea-4a6e-7c1e-9c8a-2f6c3c7c2b11",
+  "step": "Tell accounting",
+  "run_id": "01a2c9ea-9c61-7d0a-8a3e-5b8e9f0a1c22",
+  "data": { "invoice_number": "2026/0147", "total_amount": "2056.31" }
+}
+```
+
+It has these headers:
 
 | Header | Content |
 | --- | --- |

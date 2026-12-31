@@ -17,6 +17,7 @@ from paperline.api.schemas import Body, Cursor, Limit, LongText, Page, PersonOut
 from paperline.domain.graph import Graph, Topology
 from paperline.domain.node_types import Approval, SaveRecord, SendWebhook
 from paperline.domain.planner import NodeStatus
+from paperline.domain.trust import is_proposal, steps_of
 from paperline.engine.runs import Refused, decide_approval
 from paperline.persistence.audit import audit
 from paperline.persistence.models import (
@@ -144,13 +145,10 @@ def list_approvals(
 
 
 def _fields_from_ai(graph: Graph, node_id: str) -> set[str]:
-    types = {node.id: node.type for node in graph.nodes}
-    config = next(node.config for node in graph.nodes if node.id == node_id)
-    return {
-        field.key
-        for field in Approval.model_validate(config).fields
-        if types[field.value.node_id].startswith("ai.")
-    }
+    steps = steps_of(graph)
+    _, config = steps[node_id]
+    assert isinstance(config, Approval)
+    return {field.key for field in config.fields if is_proposal(steps, field.value)}
 
 
 def _consequences(db: Session, graph: Graph, node_id: str) -> list[Consequence]:

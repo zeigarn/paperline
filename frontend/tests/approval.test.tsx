@@ -22,6 +22,25 @@ test('only values of a model are marked, and only while nobody has decided', asy
   expect(after.container.querySelectorAll('mark')).toHaveLength(0)
 })
 
+test('every cell of a list from a model is marked', async () => {
+  const { container } = open('/approvals/a1', {
+    ...asApprover,
+    'GET /api/v1/approvals/a1': approval({
+      fields: [
+        {
+          key: 'lines',
+          label: 'Lines',
+          value: [{ text: 'Paper', amount: '1640.00', paid: false, note: null }],
+          from_ai: true,
+        },
+      ],
+    }),
+  })
+  expect(await screen.findByText('1640.00')).toBeVisible()
+  const marked = [...container.querySelectorAll('td mark')].map((mark) => mark.textContent)
+  expect(marked).toEqual(['Paper', '1640.00', 'No'])
+})
+
 test('a decision names the hash of the values on the page', async () => {
   const sent: unknown[] = []
   const { user } = open('/approvals/a1', {

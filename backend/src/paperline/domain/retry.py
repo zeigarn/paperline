@@ -9,6 +9,11 @@ LONGEST_SECONDS = 60.0
 LONGEST_RETRY_AFTER_SECONDS = 300.0
 
 
+# The worker disappeared, which is rarely the fault of the step. So also a step with one attempt is
+# tried again, but not forever: a document could be the reason.
+ATTEMPTS_AFTER_A_LOSS = 3
+
+
 @dataclass(frozen=True)
 class Failure:
     code: str
@@ -16,6 +21,7 @@ class Failure:
     retryable: bool = False
     # What the other server asked for, for example with the Retry-After header.
     retry_after_seconds: float | None = None
+    worker_lost: bool = False
 
 
 def retry_delay(
@@ -26,6 +32,8 @@ def retry_delay(
     The delay is random between zero and an exponentially growing limit ("full jitter"). Without
     the random part, all nodes that failed together would come back together.
     """
+    if failure.worker_lost:
+        max_attempts = max(max_attempts, ATTEMPTS_AFTER_A_LOSS)
     if not failure.retryable or attempt >= max_attempts:
         return None
     limit = min(LONGEST_SECONDS, BASE_SECONDS * 2**attempt)

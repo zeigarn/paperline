@@ -12,6 +12,7 @@ from pydantic_core import ErrorDetails
 from paperline.domain.graph import MAX_EDGES, MAX_NODES, Graph, Node, Strict, Topology
 from paperline.domain.node_types import NODE_TYPES, Approval, Branch, NodeType, SendWebhook
 from paperline.domain.references import Ref, find_refs
+from paperline.domain.trust import is_ai, unapproved
 
 
 class Issue(BaseModel):
@@ -253,17 +254,19 @@ def _ai_needs_approval(
     """AI output must not leave the system before a person has seen and approved it.
 
     1. Remove the approvals from the graph. No webhook may still be reachable from an AI node.
-    2. A webhook must not read text from the document or the AI directly. It has to use the values
-       of the approval, because these are the ones that the approver saw.
-    3. Values of an approval can be sent only after "approved", not after "rejected".
+    2. A webhook must not use a result that can contain something from the document or the AI. It
+       has to use the values of the approval, because these are the ones that the approver saw.
+    3. A webhook that sends values of an approval can run only after "approved". Another way to it
+       would start it as well after a rejection, because one live connection is enough.
     """
-    of_type = {
-        name: {n for n, item in checked.items() if item.kind.name.startswith(name)}
-        for name in ("ai.", "approval", "webhook.send", "document.read")
-    }
-    unattended = topology.without(of_type["approval"])
-    for ai_node in sorted(of_type["ai."]):
-        for webhook in sorted(of_type["webhook.send"] & unattended.reachable_from([ai_node])):
+    webhooks = {n: i.config for n, i in checked.items() if isinstance(i.config, SendWebhook)}
+    approvals = {n for n, item in checked.items() if isinstance(item.config, Approval)}
+    triggers = [n for n, item in checked.items() if item.kind.is_trigger]
+    unattended = topology.without(approvals)
+    without_approval: set[str] = set()
+    for ai_node in sorted(n for n, item in checked.items() if is_ai(item.kind.name)):
+        for webhook in sorted(webhooks.keys() & unattended.reachable_from([ai_node])):
+            without_approval.add(webhook)
             yield _error(
                 "AI_WITHOUT_APPROVAL",
                 f"AI output from “{names[ai_node]}” can reach “{names[webhook]}” without an"
@@ -272,10 +275,8 @@ def _ai_needs_approval(
                 webhook,
             )
 
-    untrusted = of_type["ai."] | of_type["document.read"]
-    for webhook in sorted(of_type["webhook.send"]):
-        config = checked[webhook].config
-        assert isinstance(config, SendWebhook)
+    untrusted = unapproved({n: (item.kind.name, item.config) for n, item in checked.items()})
+    for webhook, config in sorted(webhooks.items()):
         sources = {ref.node_id for ref in find_refs(config) if ref.path.startswith("values.")}
         for ref in find_refs(config):
             if ref.node_id in untrusted:
@@ -286,14 +287,14 @@ def _ai_needs_approval(
                     webhook,
                     ref.node_id,
                 )
-        for approval in sorted(sources & of_type["approval"]):
-            assert isinstance(checked[approval].config, Approval)
+        # The first problem already says that a way without an approval exists.
+        for approval in sorted(sources & approvals) if webhook not in without_approval else ():
             approved = [e for e in topology.outgoing[approval] if e.port == "approved"]
-            if webhook in topology.without(edges=approved).reachable_from([approval]):
+            if webhook in topology.without(edges=approved).reachable_from(triggers):
                 yield _error(
                     "SENDS_REJECTED_VALUE",
                     f"“{names[webhook]}” sends values of “{names[approval]}”, but it can also run"
-                    " after a rejection.",
+                    " without this approval. Only “Approved” may lead to it.",
                     webhook,
                     approval,
                 )

@@ -61,7 +61,7 @@ def ask(provider: Any, config: Any = EXTRACT, text: str = "document") -> tuple[A
     context = NodeContext(uuid4(), uuid4(), "ai", 1, config, {"read": {"text": text}}, 60)
     nodes = AiNodes(provider)
     handler: Callable[[NodeContext], Completed] = (
-        nodes.extract if config is EXTRACT else nodes.classify
+        nodes.extract if isinstance(config, AiExtract) else nodes.classify
     )
     try:
         return handler(context).output, context
@@ -131,6 +131,15 @@ def test_a_label_outside_the_list_is_invalid() -> None:
         CLASSIFY,
     )
     assert output["label"] == "billing"
+
+
+@pytest.mark.parametrize("name", ["model_dump", "model_config", "copy", "json", "field_0"])
+def test_a_field_can_have_any_name(name: str) -> None:
+    config = AiExtract.model_validate(
+        {"source": ref("read.text"), "fields": [{"key": "total"}, {"key": name}]}
+    )
+    result, _ = ask(Scripted({"total": "1", name: "x"}), config)
+    assert result == {"total": "1", name: "x"}
 
 
 def test_a_nul_character_does_not_reach_the_database() -> None:

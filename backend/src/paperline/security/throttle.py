@@ -1,4 +1,4 @@
-"""Slows down password guessing, per account and per network address."""
+"""Slows down password guessing: per account, per network address and per signed-in person."""
 
 import hashlib
 from datetime import timedelta
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from paperline.persistence.models import LoginThrottle
 
-FREE_ATTEMPTS = {"account": 5, "address": 30}
+FREE_ATTEMPTS = {"account": 5, "address": 30, "person": 5}
 LONGEST_BLOCK_SECONDS = 900
 FORGET_AFTER = timedelta(minutes=15)
 
@@ -22,9 +22,11 @@ def count_attempt(session: Session, kind: str, value: str) -> int:
     """Counts the attempt before the password is checked. Returns the seconds to wait, or 0.
 
     Counting afterwards would let an attacker send a hundred guesses at once, all of which are
-    checked before the first one is counted.
+    checked before the first one is counted. For the same reason, two attempts for the same key wait
+    for each other here. The caller commits before it checks the password.
     """
     key = _key(kind, value)
+    session.execute(select(func.pg_advisory_xact_lock(int.from_bytes(key[:8], signed=True))))
     waiting = session.scalar(
         select(func.ceil(func.extract("epoch", LoginThrottle.blocked_until - func.now()))).where(
             LoginThrottle.key == key, LoginThrottle.blocked_until > func.now()
@@ -53,9 +55,22 @@ def count_attempt(session: Session, kind: str, value: str) -> int:
             },
         )
     )
+    _clean_up(session, key)
     return 0
 
 
-def forget_failures(session: Session, email: str) -> None:
+def _clean_up(session: Session, key: bytes) -> None:
+    """Attempts with invented addresses must not fill the table. After this time, every block has
+    ended, because the longest one is not longer."""
+    old = (
+        select(LoginThrottle.key)
+        .where(LoginThrottle.updated_at < func.now() - FORGET_AFTER, LoginThrottle.key != key)
+        .limit(100)
+        .with_for_update(skip_locked=True)
+    )
+    session.execute(delete(LoginThrottle).where(LoginThrottle.key.in_(old)))
+
+
+def forget_failures(session: Session, kind: str, value: str) -> None:
     """After a correct password. The address keeps its count: attackers can have accounts too."""
-    session.execute(delete(LoginThrottle).where(LoginThrottle.key == _key("account", email)))
+    session.execute(delete(LoginThrottle).where(LoginThrottle.key == _key(kind, value)))

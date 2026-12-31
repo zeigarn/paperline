@@ -90,7 +90,7 @@ Compose passes the settings that are marked. For another one, add a line in `com
 | `PAPERLINE_RECOVERY_SECONDS` | 5 | | How often lost work is searched |
 | `PAPERLINE_TIMEOUT_GRACE_SECONDS` | 15 | | After the time limit of a step, until the worker ends itself |
 | `PAPERLINE_WEBHOOK_ALLOWED_PRIVATE_HOSTS` | empty | yes | Exact exceptions, `host:port` |
-| `PAPERLINE_LOG_LEVEL` | `INFO` | yes | |
+| `PAPERLINE_LOG_LEVEL` | `INFO` | yes | `DEBUG` also writes the messages of errors, which can repeat values of a document |
 | `WEBHOOK_SECRET_…` | | `webhook-secrets.env` | Signing keys |
 
 ## More workers

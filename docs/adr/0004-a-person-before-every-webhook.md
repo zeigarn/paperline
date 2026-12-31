@@ -19,7 +19,8 @@ the webhook looked them up again, a defect could send something that nobody saw.
 - No fully automatic process that begins with a model and ends in another system.
 - The approver cannot correct a value. They reject, and the process starts again. A correction would
   be a new value that nobody else has seen.
-- A person can also overlook a false value. The interface marks every value that came from a model.
+- A person can also overlook a false value. The interface marks every value that a
+  model proposed. The result of a rule is not marked, because it was calculated.
 
 Saving a record inside Paperline is allowed without approval, because it can be seen and has no
 effect outside.

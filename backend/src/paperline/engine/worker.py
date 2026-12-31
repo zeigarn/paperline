@@ -20,6 +20,7 @@ from sqlalchemy.exc import DBAPIError
 from paperline.domain.graph import Graph
 from paperline.domain.node_types import NODE_TYPES, SendWebhook
 from paperline.domain.retry import Failure
+from paperline.domain.trust import steps_of, unapproved
 from paperline.engine.queue import Claim, claim_next, finish, recover_lost, renew
 from paperline.engine.results import (
     AiCallLog,
@@ -40,7 +41,6 @@ from paperline.persistence.models import (
     Run,
     StoredDocument,
     WebhookDestination,
-    Workflow,
     WorkflowVersion,
 )
 
@@ -100,15 +100,18 @@ class LeaseKeeper:
 
     def _run(self) -> None:
         limit = time.monotonic() + self._claim.timeout_seconds + self._options.timeout_grace_seconds
+        owned = True
         while not self._stop.wait(self._options.heartbeat_seconds):
             if time.monotonic() > limit:
                 logger.critical("handler_hangs", extra={"node_run_id": self._claim.node_run_id})
                 self._on_hang()
                 return
+            if not owned:
+                continue  # The handler can still hang and would block this worker.
             try:
-                if not renew(self._factory, self._claim, self._options.lease):
+                owned = renew(self._factory, self._claim, self._options.lease)
+                if not owned:
                     logger.warning("lease_lost", extra={"node_run_id": self._claim.node_run_id})
-                    return
             except DBAPIError:
                 # The next heartbeat tries again. If the lease runs out before, the token protects.
                 logger.warning("heartbeat_failed", exc_info=True)
@@ -118,11 +121,11 @@ def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> No
     with factory() as session:
         run = session.get_one(Run, claim.run_id)
         version = session.get_one(WorkflowVersion, run.workflow_version_id)
-        node = next(n for n in Graph.model_validate(version.graph).nodes if n.id == claim.node_id)
+        graph = Graph.model_validate(version.graph)
+        node = next(n for n in graph.nodes if n.id == claim.node_id)
         rows = session.query(NodeRun.node_id, NodeRun.output).filter(NodeRun.run_id == run.id)
         outputs = {node_id: output for node_id, output in rows}
         stored = session.get(StoredDocument, run.document_id) if run.document_id else None
-        workflow = session.get_one(Workflow, run.workflow_id)
         config = NODE_TYPES[claim.node_type].config.model_validate(node.config)
         destination = None
         if isinstance(config, SendWebhook):
@@ -150,13 +153,14 @@ def load_context(factory: SessionFactory, claim: Claim, storage_dir: Path) -> No
         )
         if stored
         else None,
-        workflow_name=workflow.name,
+        workflow_id=run.workflow_id,
         step_name=node.name,
         destination=destination,
         approved={
             node_id: {field["key"]: field["value"] for field in json.loads(payload)["fields"]}
             for node_id, payload in decided
         },
+        unapproved=unapproved(steps_of(graph)) if destination else frozenset(),
     )
 
 
@@ -226,8 +230,12 @@ class Worker:
                     raise NodeFailed("OUTPUT_TOO_LARGE", "The result of the step is too large.")
         except NodeFailed as error:
             return error.failure
+        except DBAPIError:
+            # Only `load_context` uses the database. This is no defect of the step: its lease runs
+            # out, and it is tried again.
+            raise
         except Exception:
-            # The details go to the log and not to the user: they can contain document text.
+            # The user gets no details. The log gets the kind and the place of the error.
             logger.exception("handler_failed", extra={"node_run_id": claim.node_run_id})
             return Failure("INTERNAL_ERROR", "The step failed unexpectedly.", retryable=True)
         finally:

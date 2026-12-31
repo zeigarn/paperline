@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { client, fieldErrors, send } from '../../api/client'
 import type { Schemas } from '../../api/client'
@@ -50,6 +50,8 @@ function StartForm({
   const [file, setFile] = useState<File | null>(null)
   // The key belongs to this form. Sending it twice cannot start two runs.
   const [key] = useState(() => crypto.randomUUID())
+  // Kept for another try after a lost answer: with a second upload, it would be another request.
+  const uploaded = useRef<{ file: File; id: string } | null>(null)
   const navigate = useNavigate()
   const notify = useNotify()
   const queries = useQueryClient()
@@ -58,17 +60,20 @@ function StartForm({
     mutationFn: async () => {
       let documentId: string | null = null
       if (needsDocument && file) {
-        const uploaded = await send(
-          client.POST('/api/v1/documents', {
-            body: { file: '' },
-            bodySerializer: () => {
-              const form = new FormData()
-              form.append('file', file)
-              return form
-            },
-          }),
-        )
-        documentId = uploaded.id
+        if (uploaded.current?.file !== file) {
+          const document = await send(
+            client.POST('/api/v1/documents', {
+              body: { file: '' },
+              bodySerializer: () => {
+                const form = new FormData()
+                form.append('file', file)
+                return form
+              },
+            }),
+          )
+          uploaded.current = { file, id: document.id }
+        }
+        documentId = uploaded.current.id
       }
       const input = Object.fromEntries(
         Object.entries(values).map(([name, value]) => [name, value === '' ? null : value]),

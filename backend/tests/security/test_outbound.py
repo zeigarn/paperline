@@ -21,7 +21,7 @@ from paperline.security.outbound import AddressRefused, NameNotResolved, is_publ
         "127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "0.0.0.0", "100.64.0.1",
         "169.254.169.254",  # metadata of cloud providers
         "224.0.0.1", "239.255.255.250", "255.255.255.255", "240.0.0.1", "192.0.2.1", "198.18.0.1",
-        "::", "::1", "fe80::1", "fc00::1", "ff02::1", "2001:db8::1",
+        "::", "::1", "fe80::1", "fec0::1", "fc00::1", "ff02::1", "2001:db8::1",
         # IPv4 addresses inside of IPv6 addresses
         "::ffff:127.0.0.1", "::127.0.0.1", "64:ff9b::7f00:1", "64:ff9b:1::a00:1", "2002:7f00:1::1",
         "2001:0:4136:e378:8000:63bf:3fff:fdd2",
@@ -52,6 +52,8 @@ def test_public_addresses_are_used(address: str) -> None:
         "https://[::ffff:10.0.0.1]/hook",
         "https://exa mple.org/hook",
         "https://example.org:99999/hook",
+        "https://hooks..example.org/hook",
+        f"https://{'a' * 64}.example.org/hook",
     ],
 )
 def test_addresses_that_cannot_be_registered(address: str) -> None:
@@ -148,7 +150,7 @@ def send(server: SecureServer, authority: trustme.CA, name: str, path: str = "/h
     host = f"{name}:{server.server_port}"
     # 127.0.0.1 is private, so the test needs the exception for this name.
     return post(
-        f"https://{host}{path}", b"{}", {}, timeout=5, allowed_private=(host,), verify=trust
+        f"https://{host}{path}", b"{}", {}, timeout=5, allowed_private=(host,), certificates=trust
     ).status_code
 
 
@@ -161,6 +163,16 @@ def test_the_name_is_looked_up_once_and_the_certificate_belongs_to_the_name(
     assert asked == ["hooks.example.org"]
     assert secure_server.names == ["hooks.example.org"]
     assert secure_server.seen == [("/hook", f"hooks.example.org:{secure_server.server_port}")]
+
+
+def test_an_international_name_is_looked_up_as_it_was_registered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Python would look for "strasse.de", which belongs to somebody else."""
+    asked = resolves_to(monkeypatch, "10.0.0.1")
+    with pytest.raises(AddressRefused):
+        post("https://straße.de/hook", b"{}", {}, timeout=5)
+    assert asked == ["xn--strae-oqa.de"]
 
 
 def test_a_certificate_for_another_name_is_refused(

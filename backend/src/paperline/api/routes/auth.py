@@ -9,6 +9,7 @@ from paperline.api.deps import SESSION_COOKIE, AppSettings, CurrentUser, Db, Fac
 from paperline.api.errors import ApiError
 from paperline.api.schemas import Body, Email
 from paperline.persistence.audit import audit
+from paperline.persistence.database import SessionFactory
 from paperline.persistence.models import User
 from paperline.security.passwords import LONGEST, SHORTEST, hash_password, verify_password
 from paperline.security.permissions import permissions_of
@@ -48,15 +49,13 @@ def _me(user: User) -> Me:
     )
 
 
-@router.post("/login")
-def login(
-    body: Login, request: Request, response: Response, factory: Factory, settings: AppSettings
-) -> Me:
-    """Sets the session cookie. Repeated failures have to wait longer and longer."""
+def _count(factory: SessionFactory, *attempts: tuple[str, str]) -> None:
+    """Stops at the first one that has to wait: a blocked address cannot block more accounts."""
     # Own transaction: the count must stay even if this request ends with an error.
-    address = request.client.host if request.client else "unknown"
     with factory.begin() as db:
-        wait = max(count_attempt(db, "account", body.email), count_attempt(db, "address", address))
+        wait = next(
+            (wait for kind, value in attempts if (wait := count_attempt(db, kind, value))), 0
+        )
     if wait:
         raise ApiError(
             429,
@@ -65,12 +64,25 @@ def login(
             headers={"Retry-After": str(wait)},
         )
 
+
+@router.post("/login")
+def login(
+    body: Login, request: Request, response: Response, factory: Factory, settings: AppSettings
+) -> Me:
+    """Sets the session cookie. Repeated failures have to wait longer and longer."""
+    address = request.client.host if request.client else "unknown"
+    _count(factory, ("address", address), ("account", body.email))
+
     with factory.begin() as db:
-        user = db.scalar(select(User).where(func.lower(User.email) == body.email))
+        # Locked, so that a new password cannot be set between this check and the new session,
+        # which would then survive the change.
+        user = db.scalar(
+            select(User).where(func.lower(User.email) == body.email).with_for_update(key_share=True)
+        )
         correct = verify_password(body.password, user.password_hash if user else None)
         if user is None or not correct or not user.is_active:
             raise ApiError(401, "WRONG_CREDENTIALS", "The email or the password is wrong.")
-        forget_failures(db, body.email)
+        forget_failures(db, "account", body.email)
         token = open_session(db, user.id, settings.session_hours)
         audit(db, user.id, "user.signed_in", "user", user.id)
         result = _me(user)
@@ -100,10 +112,16 @@ def me(user: CurrentUser) -> Me:
 
 
 @router.post("/password", status_code=204)
-def change_password(body: PasswordChange, request: Request, user: CurrentUser, db: Db) -> None:
+def change_password(
+    body: PasswordChange, request: Request, user: CurrentUser, db: Db, factory: Factory
+) -> None:
     """Ends all other sessions of the user."""
+    # Somebody at an unlocked computer must not be able to guess the password either.
+    _count(factory, ("person", str(user.id)))
+    db.refresh(user, with_for_update={"key_share": True})
     if not verify_password(body.current_password, user.password_hash):
         raise ApiError(403, "WRONG_PASSWORD", "The current password is wrong.")
+    forget_failures(db, "person", str(user.id))
     user.password_hash = hash_password(body.new_password)
     close_all_sessions(db, user.id, except_token=request.cookies[SESSION_COOKIE])
     audit(db, user.id, "user.password_changed", "user", user.id)

@@ -230,8 +230,7 @@ function StepDetail({ run, step, definition }: { run: Run; step: NodeRun; defini
         )}
         {step.status === 'queued' && step.attempt_count > 0 && step.available_at && (
           <p>
-            Attempt {step.attempt_count + 1} of {step.max_attempts} starts at{' '}
-            {formatClock(step.available_at)}.
+            Attempt {step.attempt_count + 1} starts at {formatClock(step.available_at)}.
           </p>
         )}
         {step.error_message && step.status !== 'cancelled' && (

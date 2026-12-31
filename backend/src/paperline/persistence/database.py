@@ -12,6 +12,8 @@ def make_engine(url: str, *, pool_size: int = 10) -> Engine:
         pool_size=pool_size,
         max_overflow=5,
         pool_pre_ping=True,
+        # The values of a statement can be a document or a password hash. They must not be in a log.
+        hide_parameters=True,
         # A transaction that hangs must not hold its locks forever.
         connect_args={
             "options": "-c timezone=utc -c lock_timeout=10000"

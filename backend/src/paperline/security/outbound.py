@@ -14,11 +14,16 @@ unless the operator sets it, which the demo does for its own receiver.
 import re
 import socket
 import ssl
+import threading
+import time
 from collections.abc import Collection, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
 
 import httpx
+
+from paperline.deadline import DeadlineTransport
 
 # These public-looking networks lead to an IPv4 address that is written inside the address.
 _TRANSLATED = [
@@ -27,7 +32,8 @@ _TRANSLATED = [
 ]
 
 
-_NAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?")
+_LABEL = r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_NAME = re.compile(rf"(?=.{{1,253}}$){_LABEL}(\.{_LABEL})*")
 
 
 class AddressRefused(Exception):
@@ -49,7 +55,7 @@ def is_public(address: str) -> bool:
     if isinstance(ip, IPv6Address):
         if ip.ipv4_mapped is not None:
             return _is_public(ip.ipv4_mapped)
-        if any(ip in network for network in _TRANSLATED):
+        if ip.is_site_local or any(ip in network for network in _TRANSLATED):
             return False
     return _is_public(ip)
 
@@ -95,12 +101,23 @@ def _is_private_literal(host: str) -> bool:
         return False
 
 
-def _resolve(host: str, port: int, private: bool) -> str:
-    try:
-        found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except OSError as error:
-        raise NameNotResolved(f"No address was found for {host}.") from error
-    addresses = [str(item[4][0]) for item in found]
+def _look_up(host: str, port: int, timeout: float) -> list[str]:
+    """The lookup of the operating system has no time limit, so it happens in a second thread."""
+    found: list[str] = []
+
+    def ask() -> None:
+        with suppress(OSError, UnicodeError):
+            answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+            found.extend(str(item[4][0]) for item in answers)
+
+    thread = threading.Thread(target=ask, name="name-lookup", daemon=True)
+    thread.start()
+    thread.join(timeout)
+    return list(found)
+
+
+def _resolve(host: str, port: int, private: bool, timeout: float) -> str:
+    addresses = _look_up(host, port, timeout)
     if not addresses:
         raise NameNotResolved(f"No address was found for {host}.")
     if not private and not all(is_public(address) for address in addresses):
@@ -115,13 +132,24 @@ def post(
     *,
     timeout: float,
     allowed_private: Collection[str] = (),
-    verify: ssl.SSLContext | bool = True,
+    certificates: ssl.SSLContext | None = None,
 ) -> Answer:
-    """Sends the request once. The content of the answer is not read: nobody should rely on it."""
+    """Sends the request once. The content of the answer is not read: nobody should rely on it.
+
+    `timeout` is the limit for everything together, from the lookup of the name to the answer.
+    """
+    end = time.monotonic() + timeout
     url, private = parse(address, allowed_private)
     port = url.port or (443 if url.scheme == "https" else 80)
-    pinned = url.copy_with(host=_resolve(url.host, port, private))
-    client = httpx.Client(trust_env=False, follow_redirects=False, timeout=timeout, verify=verify)
+    # The encoded name. Python would encode "ß" in another way than httpx and reach another domain.
+    host = url.raw_host.decode("ascii")
+    pinned = url.copy_with(host=_resolve(host, port, private, timeout))
+    client = httpx.Client(
+        transport=DeadlineTransport(end - time.monotonic(), certificates),
+        trust_env=False,
+        follow_redirects=False,
+        timeout=timeout,
+    )
     with (
         client as http,
         http.stream(
@@ -129,7 +157,7 @@ def post(
             pinned,
             content=body,
             headers={**headers, "Host": url.netloc.decode("ascii")},
-            extensions={"sni_hostname": url.host},
+            extensions={"sni_hostname": host},
         ) as response,
     ):
         return Answer(response.status_code, dict(response.headers))

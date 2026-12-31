@@ -11,6 +11,7 @@ license = "MIT"
 dependencies = [
   "alembic>=1.20",
   "fastapi>=0.170",
+  "httpcore>=1.0.9",
   "httpx>=0.29",
   "psycopg[binary]>=3.3",
   "pwdlib[argon2]>=0.4",

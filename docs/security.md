@@ -20,13 +20,13 @@ Documents, the values in them, decisions, passwords, and the internal network of
 | **Harmful files** | Limits for size, pages and text. The type comes from the content. Random names on the disk. The PDF parser is a child process without secrets and with limits for memory and time. Downloads are attachments, only a PDF can be shown inside the application | A defect in the parser. The container has no root rights and a read-only file system |
 | **A stolen session** | Random token in a cookie that scripts cannot read, only its hash in the database, end after 12 hours. Signing out, a new password and switching a person off end sessions at once | A browser that is already under control |
 | **Requests from other websites (CSRF)** | `SameSite=Strict` and a check of `Origin` for every changing request | |
-| **Guessing passwords** | Argon2. After 5 attempts an account has to wait, up to 15 minutes, and a network address after 30. The answer is the same for unknown accounts | Slow guessing from many addresses. Somebody can make another person wait. No second factor |
+| **Guessing passwords** | Argon2. After 5 attempts an account has to wait, up to 15 minutes, and a network address after 30. The same limit protects the form for a new password. The answer is the same for unknown accounts | Slow guessing from many addresses. Somebody can make another person wait. No second factor |
 | **A missing permission check** | A test calls every route with every role. A new route that is not in its table fails the test | |
 | **Approving the own request** | The person who started a run cannot decide it, unless the workflow allows it | Two people who work together |
 | **Approving something else than shown** | The decision contains the hash of the values. The database checks the hash again | |
 | **Scripts in documents or answers** | Everything is shown as text. A strict content policy forbids inline scripts and other origins | |
 | **"I did not do that"** | Every action writes its entry in the activity log in the same transaction. The database refuses to change or delete entries | An administrator of the database can switch that off |
-| **Secrets in logs or answers** | Logs contain no document text, no passwords and no query strings. Signing keys are read from the environment, the interface knows only their names | Everybody with access to the machine |
+| **Secrets in logs or answers** | Logs contain no document text, no passwords and no query strings. Errors are logged with their kind and place, without their message. Signing keys are read from the environment, the interface knows only their names | Everybody with access to the machine |
 | **Too much work** | Limits for uploads, graph size, text length and active runs of a person | A real attack on the availability |
 
 ## Roles
@@ -64,10 +64,19 @@ document before anything leaves the system. See [models.md](models.md) for the m
 
 - `ip.is_global` in Python is `True` for multicast addresses, and for `64:ff9b::7f00:1`, which leads
   to `127.0.0.1` in networks with NAT64. The guard refuses these groups itself.
+- The message of a rule repeats a value: "98765.43 is above the maximum". So a rule that checks the
+  answer of a model is as little trusted as the model itself. The first version of the check before
+  publishing forgot this.
+- The time limits of HTTP libraries usually count for each single read. A server that sends one byte
+  every few seconds never reaches them. Every request here has one limit for everything together.
+- Python and the HTTP library encode "straße.de" differently, and only one of the two is the domain
+  that was registered. So the lookup uses the encoded name.
+- The message of an exception can contain the value that caused it, and the one of a database error
+  all parameters of the statement.
 - Checking a name and then giving the name to an HTTP library resolves it twice. The second answer
   can be another one. So the connection goes to the checked address.
 - Counting a wrong password after checking it lets a hundred parallel guesses through. The attempt is
-  counted before, in its own transaction.
+  counted before, in its own transaction, and two attempts for the same account wait for each other.
 - `jsonb` does not keep the bytes of a JSON text. A hash over what was approved needs the text.
 
 ## The exception for the demo

@@ -25,7 +25,7 @@ from paperline.domain.graph import Graph
 from paperline.domain.inputs import InvalidInput
 from paperline.domain.planner import FINAL_RUN, RunStatus
 from paperline.engine.results import canonical_json
-from paperline.engine.runs import Refused, cancel_run, read_trigger_input, start_run
+from paperline.engine.runs import Refused, cancel_run, find_run, read_trigger_input, start_run
 from paperline.persistence.audit import audit
 from paperline.persistence.models import (
     AiCall,
@@ -178,6 +178,15 @@ def _start(
     rerun_of_id: UUID | None = None,
 ) -> tuple[UUID, bool]:
     workflow = get_workflow_or_404(db, workflow_id)
+    request = {"body": body.model_dump(mode="json"), "rerun_of": str(rerun_of_id)}
+    request_hash = hashlib.sha256(canonical_json(request).encode()).digest()
+    # Before all other checks. Their result can have changed since the first request, for example
+    # because the run that it started is now the last one that the person may have.
+    try:
+        if existing := find_run(db, workflow_id, user.id, key, request_hash):
+            return existing.id, False
+    except Refused as error:
+        raise refused(error) from error
     if workflow.archived_at is not None:
         raise ApiError(409, "WORKFLOW_ARCHIVED", "This workflow is archived.")
     version = db.scalar(
@@ -206,7 +215,6 @@ def _start(
         raise ApiError(
             429, "TOO_MANY_RUNS", "You have too many active runs. Wait until some have ended."
         )
-    request = {"body": body.model_dump(mode="json"), "rerun_of": str(rerun_of_id)}
     try:
         run, created = start_run(
             db,
@@ -214,7 +222,7 @@ def _start(
             started_by=user.id,
             trigger_output=output,
             idempotency_key=key,
-            request_hash=hashlib.sha256(canonical_json(request).encode()).digest(),
+            request_hash=request_hash,
             document_id=body.document_id,
             rerun_of_id=rerun_of_id,
         )

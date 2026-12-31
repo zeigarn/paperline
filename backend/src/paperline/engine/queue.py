@@ -23,7 +23,12 @@ from paperline.engine.transitions import (
 from paperline.persistence.database import SessionFactory
 from paperline.persistence.models import AiCall, NodeAttempt, NodeRun
 
-WORKER_LOST = Failure("WORKER_LOST", "The worker stopped before the step was finished.", True)
+WORKER_LOST = Failure(
+    "WORKER_LOST",
+    "The worker stopped before the step was finished.",
+    retryable=True,
+    worker_lost=True,
+)
 
 
 @dataclass(frozen=True)

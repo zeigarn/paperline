@@ -67,11 +67,12 @@ def _field(field: ExtractField | ColumnField) -> tuple[Any, Any]:
         part for part in (field.description, hint, "null if the document does not say it.") if part
     )
     # Every field is required, so the model has to say null instead of leaving it out silently.
-    return (kind, Field(description=description))
+    return (kind, Field(alias=field.key, description=description))
 
 
 def _model(name: str, fields: Sequence[ExtractField | ColumnField]) -> type[BaseModel]:
-    definitions: Any = {field.key: _field(field) for field in fields}
+    # The name of a field is only an alias. As an attribute, "model_dump" would hide a method.
+    definitions: Any = {f"field_{i}": _field(field) for i, field in enumerate(fields)}
     return cast(type[BaseModel], create_model(name, __base__=_Answer, **definitions))
 
 
@@ -98,7 +99,7 @@ def classification_model(config: AiClassify) -> type[BaseModel]:
 def read_answer(model: type[BaseModel], text: str) -> tuple[dict[str, JsonValue] | None, str]:
     """Returns the values, or None and a description of the problems for the model."""
     try:
-        return model.model_validate_json(text).model_dump(mode="json"), ""
+        return model.model_validate_json(text).model_dump(mode="json", by_alias=True), ""
     except ValidationError as error:
         problems = [
             f"{'.'.join(map(str, item['loc'])) or 'answer'}: {item['msg']}"
