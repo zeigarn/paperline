@@ -29,10 +29,10 @@ NAMES = {"invoice-approval": "Invoice approval", "contract-details": "Contract d
 SAMPLES = Path(__file__).parents[2] / "samples"
 # Nobody receives the same invoice every day. These arrive once, and now and then by mistake again.
 ONCE = [
-    ("invoice-approval", "invoices/invoice-lavanda-it.pdf"),
     ("contract-details", "contracts/contract-giardini-it.pdf"),
     ("invoice-approval", "invoices/invoice-cinar-tr.pdf"),
 ]
+NEW = ("invoice-approval", "invoices/invoice-lavanda-it.pdf")
 AGAIN = ("invoice-approval", "invoices/invoice-aurora.pdf")
 # It never gets as far as a request, so it can come more often.
 SCAN = ("invoice-approval", "invoices/scan-without-text.pdf")
@@ -170,8 +170,8 @@ def main() -> None:
                 connection.execute(text(statement), {"run": run, "move": timedelta(days=back)})
         connection.execute(text("ALTER TABLE run_events ENABLE TRIGGER USER"))
 
-    # What is waiting today: requests, and an invoice that was approved weeks ago.
-    for document in (None, None, None, AGAIN, None):
+    # Today: a new invoice, one that was approved weeks ago, and some requests.
+    for document in (NEW, None, None, AGAIN, None):
         start(operator, workflows, choice, document)
     wait_until_quiet(operator)
     print(f"Added {len(dates) + 5} runs. {len(runs)} finished runs were moved to earlier days.")

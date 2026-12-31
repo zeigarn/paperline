@@ -7,7 +7,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/approval-dark.webp">
-  <img src="docs/images/approval-light.webp" alt="An invoice on the left, the values that a model found on the right. The values are marked in yellow and wait for approval.">
+  <img src="docs/images/approval-light.webp" alt="An Italian invoice on the left, the values that a model found on the right. Lines connect both. The values are marked in yellow and wait for approval.">
 </picture>
 
 An invoice arrives. A model on your own hardware finds the supplier, the amounts and the bank account.
@@ -39,14 +39,16 @@ Open <http://localhost:8088> and sign in. The password of all three accounts is
 | `approver@paperline.example` | approve or reject |
 | `admin@paperline.example` | publish workflows, manage people and destinations |
 
-**A tour of three minutes**
+**A tour of four minutes**
 
 1. As operator, start *Invoice approval* with `samples/invoices/invoice-aurora.pdf`.
 2. As approver, compare the values with the PDF and approve them.
 3. Look at <http://localhost:9099>: a small receiver shows the signed message with the approved
    values.
-4. Start it again with `invoice-manipulated.pdf`. A sentence in this invoice tries to give the model
-   another bank account. Would you have noticed?
+4. Start it again with the same file. Before anybody can approve this invoice a second time, Paperline
+   shows the first approval and asks for a reason.
+5. Start it with `invoice-manipulated.pdf`. A sentence in this invoice tries to give the model another bank
+   account. Would you have noticed?
 
 The demo uses stored answers for the sample documents, and the interface says so. To read your own
 documents, connect [a real model](docs/models.md).
@@ -59,7 +61,13 @@ documents, connect [a real model](docs/models.md).
   done with a list and forms.
 - **Fixed versions.** Publishing never changes a run that has already started.
 - **PDF and text** as input, with field extraction and classification by a local model.
-- **Approvals bound to exact values.** What was approved is what is sent, checked with a hash.
+- **Approvals bound to exact values.** What was approved is what is sent, checked with a hash. The page
+  says what can happen after a "yes" and after a "no".
+- **A question before the same invoice is approved twice**, whether it is the same file or only the same
+  supplier and number.
+
+<img src="docs/images/approval-again.webp" alt="A warning above the values: this invoice was already approved once, by whom, when, and that its values were saved and sent">
+
 - **Signed webhooks** with a stable ID, retries and protection for the internal network.
 - **Full history** of each run: every step, attempt, model answer and decision.
 
@@ -72,7 +80,7 @@ documents, connect [a real model](docs/models.md).
   <img src="docs/images/overview-light.webp" alt="The overview with the number of runs, failures and times of the last 30 days">
 </picture>
 
-- **Light, dark and phone.** Checked with axe for WCAG 2.2 AA in all three.
+- **Light, dark and phone**, in Chromium, Firefox and WebKit. Checked with axe for WCAG 2.2 AA.
 
 <img src="docs/images/phone.webp" alt="The overview, a run and an approval on a phone">
 
@@ -95,12 +103,13 @@ The parts that were interesting to build:
 
 - **No message broker.** A result and the next steps are stored in one transaction. With a separate
   queue, a crash between the two could lose work. ([Why](docs/adr/0001-postgresql-as-the-queue.md))
-- **Leases with a token.** A worker that was frozen cannot overwrite the result of its replacement.
+- **Leases with a token.** A worker that was frozen cannot overwrite the result of its replacement, and it
+  asks once more before the first byte of a request.
   ([How](docs/execution.md#one-step-from-taking-to-storing))
-- **An honest guarantee.** Results are accepted once. A webhook can arrive twice after a crash, always
-  with the same ID. ([Details](docs/execution.md#what-is-guaranteed))
-- **A graph that is unsafe cannot be published.** If the answer of a model could reach a webhook
-  without a person, the editor says so and publishing is refused.
+- **An honest guarantee.** Results are accepted once. A webhook can arrive twice, always with the same ID,
+  and only the receiver can recognise that. ([Details](docs/execution.md#what-is-guaranteed))
+- **A graph that is unsafe cannot be published.** If a document or the answer of a model could decide what
+  a webhook sends, or whether it runs, the editor says so and publishing is refused.
   ([Why](docs/adr/0004-a-person-before-every-webhook.md))
 - **A measurement that justifies the caution.** Two of three tested models followed the
   manipulated invoice. ([Result](docs/security.md#real-models-were-deceived))
@@ -118,8 +127,9 @@ part in it. An AI coding assistant wrote most of the code, the tests and the doc
 owner set the goal, the scope and the requirements, approved the architecture and the main technical
 decisions before the implementation began, and directed the design of the interface.
 
-The code reviews before version 1.0 were made with AI tools too. They do not replace a review by an
-independent person, which has not happened yet. For this reason, the project relies on evidence that
+The code reviews were made with AI tools too. After version 1.0.0, a second AI tool (ChatGPT) reviewed the
+code. It found real defects, among them ways around the approval, and version 1.0.1 corrects them. This does
+not replace a review by an independent person, which has not happened yet. For this reason, the project relies on evidence that
 everybody can check: automated tests, [recorded decisions](docs/adr/README.md),
 [repeatable measurements](docs/testing.md) and documented limits.
 
@@ -135,10 +145,9 @@ without reading [what is missing](docs/security.md#what-is-missing-for-real-use)
 - no loops, no schedules and no incoming webhooks
 - no correction of a value during an approval, only yes or no
 - no separate areas for several teams or customers
-- no warning if the same document is uploaded and approved a second time
-- no reading of PDF files if the backend runs directly on macOS, without Docker. Every PDF is then
-  reported as damaged, because macOS refuses the memory limit of the reader
-- only small synthetic documents in its tests, all in English
+- no protection against every deceived model. A person can overlook a false value
+- no complete sandbox for [the PDF reader](docs/security.md#the-pdf-reader)
+- only small synthetic documents in its tests, in English, Italian and Turkish
 
 ## Documentation
 

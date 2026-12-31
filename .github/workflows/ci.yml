@@ -115,7 +115,11 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium firefox webkit
         working-directory: frontend
-      - run: npm run e2e
+      - run: npm run e2e -- --project=desktop --project=dark --project=mobile --project=firefox
+        working-directory: frontend
+      # Alone, because this browser stops drawing on a busy machine without a screen, and Playwright
+      # waits for the next picture before it clicks.
+      - run: npm run e2e -- --project=webkit --workers=1
         working-directory: frontend
       - name: Work continues after everything was stopped
         run: ./deploy/check-restart.sh
