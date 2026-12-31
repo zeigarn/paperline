@@ -1,0 +1,50 @@
+# Reads the synthetic documents with real models. It takes minutes on a machine without a graphics
+# card, so it runs only on demand: by hand, or if a pull request gets the label "evaluate-model".
+name: Evaluate models
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'evaluate-model'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ["qwen3:1.7b", "qwen3:4b", "qwen3:8b"]
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      PAPERLINE_AI_PROVIDER: ollama
+      PAPERLINE_OLLAMA_MODEL: ${{ matrix.model }}
+      PAPERLINE_OLLAMA_CONTEXT_TOKENS: 4096
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: 0.14.0
+          enable-cache: true
+      - run: uv sync --frozen
+      # The image and the largest model need more space than the runner has free.
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+        working-directory: .
+      - run: docker run --detach --name ollama --publish 127.0.0.1:11434:11434 ollama/ollama:0.40.26
+      - run: until docker exec ollama ollama list; do sleep 1; done
+      - run: docker exec ollama ollama pull "$PAPERLINE_OLLAMA_MODEL"
+      - name: The machine
+        run: nproc && grep "model name" /proc/cpuinfo | uniq && free -h
+      - run: uv run python tools/evaluate.py --output report.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: evaluation-${{ strategy.job-index }}
+          path: backend/report.json
+      - if: failure()
+        run: docker logs --tail 100 ollama

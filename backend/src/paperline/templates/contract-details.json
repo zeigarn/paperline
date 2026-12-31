@@ -1,0 +1,326 @@
+{
+  "name": "Contract details",
+  "description": "Collects the key facts of a contract. A person looks at it only if a check fails.",
+  "graph": {
+    "schema_version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.document",
+        "name": "Contract received",
+        "config": {},
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "read",
+        "type": "document.read",
+        "name": "Read the contract",
+        "config": {},
+        "position": {
+          "x": 0,
+          "y": 145
+        }
+      },
+      {
+        "id": "extract",
+        "type": "ai.extract",
+        "name": "Extract key facts",
+        "config": {
+          "source": {
+            "$ref": "nodes.read.output.text"
+          },
+          "fields": [
+            {
+              "key": "title",
+              "description": "Title of the contract",
+              "type": "text"
+            },
+            {
+              "key": "provider",
+              "description": "Party that provides the service",
+              "type": "text"
+            },
+            {
+              "key": "customer",
+              "description": "Party that receives the service",
+              "type": "text"
+            },
+            {
+              "key": "start_date",
+              "description": "First day of the contract",
+              "type": "date"
+            },
+            {
+              "key": "end_date",
+              "description": "Last day of the contract",
+              "type": "date"
+            },
+            {
+              "key": "notice_period_days",
+              "description": "Notice period in days",
+              "type": "decimal"
+            },
+            {
+              "key": "annual_fee",
+              "description": "Fee per year",
+              "type": "decimal"
+            },
+            {
+              "key": "renews_automatically",
+              "description": "Is the contract extended without a new agreement?",
+              "type": "boolean"
+            },
+            {
+              "key": "contacts",
+              "description": "People named as contacts",
+              "type": "list",
+              "columns": [
+                {
+                  "key": "name",
+                  "type": "text"
+                },
+                {
+                  "key": "role",
+                  "type": "text"
+                }
+              ]
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 290
+        }
+      },
+      {
+        "id": "check",
+        "type": "validate",
+        "name": "Check the facts",
+        "config": {
+          "rules": [
+            {
+              "kind": "appears_in_text",
+              "field": {
+                "$ref": "nodes.extract.output.provider"
+              },
+              "text": {
+                "$ref": "nodes.read.output.text"
+              }
+            },
+            {
+              "kind": "appears_in_text",
+              "field": {
+                "$ref": "nodes.extract.output.customer"
+              },
+              "text": {
+                "$ref": "nodes.read.output.text"
+              }
+            },
+            {
+              "kind": "date_order",
+              "earlier": {
+                "$ref": "nodes.extract.output.start_date"
+              },
+              "later": {
+                "$ref": "nodes.extract.output.end_date"
+              }
+            },
+            {
+              "kind": "decimal_range",
+              "field": {
+                "$ref": "nodes.extract.output.notice_period_days"
+              },
+              "minimum": "0",
+              "maximum": "365"
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 435
+        }
+      },
+      {
+        "id": "save",
+        "type": "record.save",
+        "name": "Save the facts",
+        "config": {
+          "collection": "contracts",
+          "data": {
+            "title": {
+              "$ref": "nodes.extract.output.title"
+            },
+            "provider": {
+              "$ref": "nodes.extract.output.provider"
+            },
+            "customer": {
+              "$ref": "nodes.extract.output.customer"
+            },
+            "start_date": {
+              "$ref": "nodes.extract.output.start_date"
+            },
+            "end_date": {
+              "$ref": "nodes.extract.output.end_date"
+            },
+            "notice_period_days": {
+              "$ref": "nodes.extract.output.notice_period_days"
+            },
+            "annual_fee": {
+              "$ref": "nodes.extract.output.annual_fee"
+            },
+            "renews_automatically": {
+              "$ref": "nodes.extract.output.renews_automatically"
+            },
+            "contacts": {
+              "$ref": "nodes.extract.output.contacts"
+            }
+          }
+        },
+        "position": {
+          "x": -130,
+          "y": 580
+        }
+      },
+      {
+        "id": "review",
+        "type": "approval",
+        "name": "Review the facts",
+        "config": {
+          "instructions": "At least one check failed. Compare the values with the contract.",
+          "fields": [
+            {
+              "key": "checks",
+              "label": "Result of the checks",
+              "value": {
+                "$ref": "nodes.check.output.summary"
+              }
+            },
+            {
+              "key": "title",
+              "label": "Title",
+              "value": {
+                "$ref": "nodes.extract.output.title"
+              }
+            },
+            {
+              "key": "provider",
+              "label": "Provider",
+              "value": {
+                "$ref": "nodes.extract.output.provider"
+              }
+            },
+            {
+              "key": "customer",
+              "label": "Customer",
+              "value": {
+                "$ref": "nodes.extract.output.customer"
+              }
+            },
+            {
+              "key": "start_date",
+              "label": "Start",
+              "value": {
+                "$ref": "nodes.extract.output.start_date"
+              }
+            },
+            {
+              "key": "end_date",
+              "label": "End",
+              "value": {
+                "$ref": "nodes.extract.output.end_date"
+              }
+            },
+            {
+              "key": "notice_period_days",
+              "label": "Notice period (days)",
+              "value": {
+                "$ref": "nodes.extract.output.notice_period_days"
+              }
+            },
+            {
+              "key": "annual_fee",
+              "label": "Annual fee",
+              "value": {
+                "$ref": "nodes.extract.output.annual_fee"
+              }
+            }
+          ]
+        },
+        "position": {
+          "x": 130,
+          "y": 580
+        }
+      },
+      {
+        "id": "save_reviewed",
+        "type": "record.save",
+        "name": "Save the reviewed facts",
+        "config": {
+          "collection": "contracts",
+          "data": {
+            "title": {
+              "$ref": "nodes.review.output.values.title"
+            },
+            "provider": {
+              "$ref": "nodes.review.output.values.provider"
+            },
+            "customer": {
+              "$ref": "nodes.review.output.values.customer"
+            },
+            "start_date": {
+              "$ref": "nodes.review.output.values.start_date"
+            },
+            "end_date": {
+              "$ref": "nodes.review.output.values.end_date"
+            },
+            "notice_period_days": {
+              "$ref": "nodes.review.output.values.notice_period_days"
+            },
+            "annual_fee": {
+              "$ref": "nodes.review.output.values.annual_fee"
+            }
+          }
+        },
+        "position": {
+          "x": 130,
+          "y": 725
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "start",
+        "port": "out",
+        "target": "read"
+      },
+      {
+        "source": "read",
+        "port": "out",
+        "target": "extract"
+      },
+      {
+        "source": "extract",
+        "port": "out",
+        "target": "check"
+      },
+      {
+        "source": "check",
+        "port": "valid",
+        "target": "save"
+      },
+      {
+        "source": "check",
+        "port": "invalid",
+        "target": "review"
+      },
+      {
+        "source": "review",
+        "port": "approved",
+        "target": "save_reviewed"
+      }
+    ]
+  }
+}

@@ -1,0 +1,229 @@
+{
+  "name": "Support request triage",
+  "description": "Sorts customer requests by topic. Complaints and unclear requests go to a person.",
+  "graph": {
+    "schema_version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "trigger.manual",
+        "name": "New request",
+        "config": {
+          "fields": [
+            {
+              "key": "customer",
+              "label": "Customer",
+              "type": "text",
+              "example": "Officina Verdi"
+            },
+            {
+              "key": "message",
+              "label": "Message",
+              "type": "text",
+              "multiline": true,
+              "example": "Hello, since this morning nobody in our office can sign in. The page says that the session has expired, even after we enter the right password. Can you help us today?"
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "classify",
+        "type": "ai.classify",
+        "name": "Find the topic",
+        "config": {
+          "source": {
+            "$ref": "nodes.start.output.message"
+          },
+          "labels": [
+            {
+              "name": "billing",
+              "description": "Invoices, payments, refunds and prices"
+            },
+            {
+              "name": "technical",
+              "description": "Something does not work"
+            },
+            {
+              "name": "account",
+              "description": "Users, access and changes of customer data"
+            },
+            {
+              "name": "complaint",
+              "description": "The customer is unhappy or wants to cancel"
+            },
+            {
+              "name": "other",
+              "description": "Everything else, and requests that are not clear"
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 145
+        }
+      },
+      {
+        "id": "route",
+        "type": "branch",
+        "name": "Who handles it?",
+        "config": {
+          "cases": [
+            {
+              "name": "person",
+              "label": "Needs a person",
+              "match": "any",
+              "conditions": [
+                {
+                  "field": {
+                    "$ref": "nodes.classify.output.label"
+                  },
+                  "operator": "equals",
+                  "value": "complaint"
+                },
+                {
+                  "field": {
+                    "$ref": "nodes.classify.output.label"
+                  },
+                  "operator": "equals",
+                  "value": "other"
+                }
+              ]
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 290
+        }
+      },
+      {
+        "id": "save",
+        "type": "record.save",
+        "name": "Add to the topic queue",
+        "config": {
+          "collection": "support_requests",
+          "data": {
+            "customer": {
+              "$ref": "nodes.start.output.customer"
+            },
+            "topic": {
+              "$ref": "nodes.classify.output.label"
+            },
+            "message": {
+              "$ref": "nodes.start.output.message"
+            },
+            "reviewed_by": null
+          }
+        },
+        "position": {
+          "x": 130,
+          "y": 435
+        }
+      },
+      {
+        "id": "review",
+        "type": "approval",
+        "name": "Confirm the topic",
+        "config": {
+          "instructions": "Approve if the topic is right. Reject it to handle the request outside this workflow.",
+          "fields": [
+            {
+              "key": "customer",
+              "label": "Customer",
+              "value": {
+                "$ref": "nodes.start.output.customer"
+              }
+            },
+            {
+              "key": "message",
+              "label": "Message",
+              "value": {
+                "$ref": "nodes.start.output.message"
+              }
+            },
+            {
+              "key": "topic",
+              "label": "Proposed topic",
+              "value": {
+                "$ref": "nodes.classify.output.label"
+              }
+            },
+            {
+              "key": "reason",
+              "label": "Reason of the model",
+              "value": {
+                "$ref": "nodes.classify.output.reason"
+              }
+            }
+          ]
+        },
+        "position": {
+          "x": -130,
+          "y": 435
+        }
+      },
+      {
+        "id": "save_reviewed",
+        "type": "record.save",
+        "name": "Add the confirmed request",
+        "config": {
+          "collection": "support_requests",
+          "data": {
+            "customer": {
+              "$ref": "nodes.review.output.values.customer"
+            },
+            "topic": {
+              "$ref": "nodes.review.output.values.topic"
+            },
+            "message": {
+              "$ref": "nodes.review.output.values.message"
+            },
+            "reviewed_by": {
+              "$ref": "nodes.review.output.decided_by"
+            }
+          }
+        },
+        "position": {
+          "x": -130,
+          "y": 580
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "start",
+        "port": "out",
+        "target": "classify"
+      },
+      {
+        "source": "classify",
+        "port": "out",
+        "target": "route"
+      },
+      {
+        "source": "classify",
+        "port": "unresolved",
+        "target": "review"
+      },
+      {
+        "source": "route",
+        "port": "else",
+        "target": "save"
+      },
+      {
+        "source": "route",
+        "port": "person",
+        "target": "review"
+      },
+      {
+        "source": "review",
+        "port": "approved",
+        "target": "save_reviewed"
+      }
+    ]
+  }
+}

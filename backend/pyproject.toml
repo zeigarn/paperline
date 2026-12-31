@@ -4,13 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "paperline"
-version = "0.1.0"
+version = "1.0.0"
 description = "Durable document workflows: AI proposes, rules check, a person decides"
 requires-python = ">=3.12,<3.13"
 license = "MIT"
 dependencies = [
   "alembic>=1.20",
   "fastapi>=0.170",
+  "httpcore>=1.0.9",
   "httpx>=0.29",
   "psycopg[binary]>=3.3",
   "pwdlib[argon2]>=0.4",
@@ -19,6 +20,7 @@ dependencies = [
   "pypdf>=7.4",
   "python-multipart>=0.0.20",
   "sqlalchemy>=2.1",
+  "tzdata>=2026.1",
   "uvicorn>=0.34",
 ]
 
@@ -45,6 +47,7 @@ packages = ["src/paperline"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+filterwarnings = ["error"]
 markers = ["integration: needs a PostgreSQL server (PAPERLINE_TEST_DATABASE_URL)"]
 
 [tool.coverage.run]
@@ -64,9 +67,11 @@ ignore = ["S101"]
 "migrations/**" = ["E501"]
 "src/paperline/cli.py" = ["T20"]
 "src/paperline/nodes/pdf_text.py" = ["T20"]
+"tests/crash_worker.py" = ["S", "T20"]
+"tools/**" = ["E501", "RUF001", "T20"]
 
 [tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", "fastapi.File"]
+extend-immutable-calls = ["paperline.api.deps.allow"]
 
 [tool.mypy]
 strict = true

@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException
 
 from paperline.logs import request_id
@@ -78,6 +79,14 @@ def install_error_handlers(app: FastAPI) -> None:
         name = HTTPStatus(error.status_code).name
         return _respond(
             Problem(title=str(error.detail), status=error.status_code, code=name), error.headers
+        )
+
+    @app.exception_handler(DataError)
+    def not_storable(_: Request, error: DataError) -> JSONResponse:
+        # For example text with a NUL character: a problem of the request, not of the server.
+        logger.warning("data_refused_by_database", extra={"reason": type(error.orig).__name__})
+        return _respond(
+            Problem(title="A value cannot be stored.", status=422, code="INVALID_REQUEST")
         )
 
     @app.exception_handler(Exception)
