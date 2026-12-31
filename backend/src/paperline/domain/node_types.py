@@ -278,7 +278,7 @@ NODE_TYPES: dict[str, NodeType] = {
         NodeType(
             "webhook.send",
             "Send webhook",
-            "Sends approved values to a destination that an administrator registered.",
+            "Sends values to a destination that an administrator registered.",
             "action",
             SendWebhook,
             _out,
