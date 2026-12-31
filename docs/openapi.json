@@ -3,7 +3,7 @@
   "info": {
     "title": "Paperline API",
     "description": "Durable document workflows: AI proposes, rules check, a person decides.",
-    "version": "1.0.0"
+    "version": "1.0.1"
   },
   "paths": {
     "/api/v1/health/live": {

@@ -81,7 +81,7 @@ Compose passes the settings that are marked. For another one, add a line in `com
 | `PAPERLINE_MAX_ACTIVE_RUNS_PER_USER` | 100 | | |
 | `PAPERLINE_AI_PROVIDER` | `ollama` | yes | `ollama` or `mock` |
 | `PAPERLINE_OLLAMA_URL` | `http://localhost:11434` | see above | |
-| `PAPERLINE_OLLAMA_MODEL` | `qwen3:8b` | yes | Has to be loaded with `ollama pull` |
+| `PAPERLINE_OLLAMA_MODEL` | `qwen3:4b` | yes | Has to be loaded with `ollama pull`. [Which one?](models.md#choosing-one) |
 | `PAPERLINE_OLLAMA_CONTEXT_TOKENS` | 16384 | yes | More needs more memory |
 | `PAPERLINE_WORKER_NAME` | host name | | Appears in the history of a run |
 | `PAPERLINE_LEASE_SECONDS` | 30 | | Time until lost work is taken by another worker |
@@ -108,6 +108,22 @@ the time that steps wait for a worker on the overview before you add some.
 - `GET /api/v1/health/ready` answers 200 if the API and its database work.
 - Logs are lines of JSON on the standard output, with the ID of the request or of the run. They
   contain no document text.
+
+### Files without an owner
+
+An upload writes the file first and then the row in the database. If the database is lost in this moment,
+the file stays and nobody can see or delete it. To look for such files, and for documents whose file is
+missing:
+
+```bash
+docker compose exec api paperline check-storage
+docker compose exec api paperline check-storage --delete
+```
+
+The first command changes nothing. The second one deletes only files that no document in the database knows
+and that are older than 24 hours, so an upload that is happening right now is safe. It never deletes a
+document, and it does not touch files with another kind of name. Make a backup first. A document whose file
+is missing is only reported.
 
 ## Backup
 
@@ -144,6 +160,19 @@ docker compose up --detach
 
 The `migrate` container changes the database before the API and the workers start. Make a backup
 first.
+
+### From 1.0.0 to 1.0.1
+
+- **Look at every workflow with a webhook.** The rules for approvals are stricter. A version that breaks one
+  of them cannot be started any more, and a run that is already waiting will not send. The editor shows the
+  problem. Correct the draft and publish it.
+- **Choose the values that identify a case.** Open the approval of your workflow in the editor, choose them
+  under "Warn if these values were approved before", and publish. Without this, only the same file is
+  recognised.
+- **Default model.** It is `qwen3:4b` now. Load it, or set `PAPERLINE_OLLAMA_MODEL=qwen3:8b` to keep the
+  former one.
+- **AI steps that keep the default limits** have 600 seconds and two attempts, before it was 120 seconds
+  and three. This is true for published versions as well. A limit that you have entered yourself stays.
 
 ## Stopping
 
