@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # Webhooks. The exception is for the demo receiver only and is empty by default.
     webhook_allowed_private_hosts: Annotated[tuple[str, ...], NoDecode] = ()
 
+    # Only for `paperline seed-demo`
+    demo_password: SecretStr | None = None
+
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     @field_validator("allowed_origins", "webhook_allowed_private_hosts", mode="before")

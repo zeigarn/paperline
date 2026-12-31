@@ -265,9 +265,9 @@ def _open_ports(
 ) -> Iterator[Issue]:
     for node_id, item in checked.items():
         connected = {edge.port for edge in topology.outgoing[node_id]}
-        # A single open port is a normal end. An open port next to a connected one can be a mistake.
+        # An open port next to a connected one can be a mistake. An end after "rejected" is normal.
         for port in item.ports if connected else ():
-            if port not in connected:
+            if port not in connected and port != "rejected":
                 yield _warning(
                     "OPEN_PORT",
                     f"“{names[node_id]}”: the path ends after “{port}”."

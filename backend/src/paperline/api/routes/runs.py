@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from paperline.api.deps import AppSettings, CurrentUser, Db, allow
 from paperline.api.errors import ApiError, not_found
+from paperline.api.routes.documents import DocumentOut, document_out
 from paperline.api.routes.workflows import get_workflow_or_404
 from paperline.api.schemas import (
     Body,
@@ -21,18 +22,19 @@ from paperline.api.schemas import (
     page,
 )
 from paperline.domain.graph import Graph
-from paperline.domain.inputs import InvalidInput, read_input
-from paperline.domain.node_types import NODE_TYPES, ManualTrigger
+from paperline.domain.inputs import InvalidInput
 from paperline.domain.planner import FINAL_RUN, RunStatus
 from paperline.engine.results import canonical_json
-from paperline.engine.runs import Refused, cancel_run, start_run
+from paperline.engine.runs import Refused, cancel_run, read_trigger_input, start_run
 from paperline.persistence.audit import audit
 from paperline.persistence.models import (
+    AiCall,
     ApprovalRequest,
     NodeAttempt,
     NodeRun,
     Run,
     RunEvent,
+    StoredDocument,
     User,
     Workflow,
     WorkflowVersion,
@@ -51,6 +53,7 @@ IdempotencyKey = Annotated[
 
 class RunCreate(Body):
     input: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
+    document_id: UUID | None = None
 
 
 class WorkflowRef(BaseModel):
@@ -71,6 +74,18 @@ class RunOut(BaseModel):
     error_node_id: str | None
 
 
+class AiCallOut(BaseModel):
+    provider: str
+    model: str
+    prompt_version: str
+    status: str
+    raw_response: str | None
+    problem: str | None
+    duration_ms: int
+    input_tokens: int | None
+    output_tokens: int | None
+
+
 class AttemptOut(BaseModel):
     attempt_number: int
     outcome: str
@@ -79,6 +94,7 @@ class AttemptOut(BaseModel):
     finished_at: datetime | None
     error_code: str | None
     error_message: str | None
+    ai_calls: list[AiCallOut]
 
 
 class NodeRunOut(BaseModel):
@@ -101,6 +117,7 @@ class NodeRunOut(BaseModel):
 
 class RunDetail(RunOut):
     input: dict[str, Any]
+    document: DocumentOut | None
     rerun_of_id: UUID | None
     graph: Graph
     nodes: list[NodeRunOut]
@@ -173,9 +190,8 @@ def _start(
         raise ApiError(409, "NOT_PUBLISHED", "Publish the workflow before you start it.")
 
     graph = Graph.model_validate(version.graph)
-    trigger = next(node for node in graph.nodes if NODE_TYPES[node.type].is_trigger)
     try:
-        output = read_input(ManualTrigger.model_validate(trigger.config), body.input)
+        output = read_trigger_input(db, graph, body.input, body.document_id)
     except InvalidInput as error:
         raise ApiError(
             422, "INVALID_INPUT", "The input is not valid.", issues=error.problems
@@ -199,6 +215,7 @@ def _start(
             trigger_output=output,
             idempotency_key=key,
             request_hash=hashlib.sha256(canonical_json(request).encode()).digest(),
+            document_id=body.document_id,
             rerun_of_id=rerun_of_id,
         )
     except Refused as error:
@@ -250,6 +267,38 @@ def list_runs(
     return page(items, limit, items)
 
 
+def _attempts(db: Session, node_run_ids: list[UUID]) -> dict[UUID, list[AttemptOut]]:
+    rows = db.scalars(
+        select(NodeAttempt)
+        .where(NodeAttempt.node_run_id.in_(node_run_ids))
+        .order_by(NodeAttempt.attempt_number)
+    ).all()
+    calls: dict[UUID, list[AiCallOut]] = {}
+    for call in db.scalars(
+        select(AiCall)
+        .where(AiCall.node_attempt_id.in_([row.id for row in rows]))
+        .order_by(AiCall.position)
+    ):
+        calls.setdefault(call.node_attempt_id, []).append(
+            AiCallOut.model_validate(call, from_attributes=True)
+        )
+    result: dict[UUID, list[AttemptOut]] = {}
+    for row in rows:
+        result.setdefault(row.node_run_id, []).append(
+            AttemptOut(
+                attempt_number=row.attempt_number,
+                outcome=row.outcome,
+                worker_id=row.worker_id,
+                started_at=row.started_at,
+                finished_at=row.finished_at,
+                error_code=row.error_code,
+                error_message=row.error_message,
+                ai_calls=calls.get(row.id, []),
+            )
+        )
+    return result
+
+
 @router.get("/runs/{run_id}")
 def get_run(run_id: UUID, db: Db, _: CurrentUser) -> RunDetail:
     summary = _load(db, run_id)
@@ -259,15 +308,8 @@ def get_run(run_id: UUID, db: Db, _: CurrentUser) -> RunDetail:
 
     nodes = {n.node_id: n for n in db.scalars(select(NodeRun).where(NodeRun.run_id == run_id))}
     ids = [node.id for node in nodes.values()]
-    attempts: dict[UUID, list[AttemptOut]] = {}
-    for a in db.scalars(
-        select(NodeAttempt)
-        .where(NodeAttempt.node_run_id.in_(ids))
-        .order_by(NodeAttempt.attempt_number)
-    ):
-        attempts.setdefault(a.node_run_id, []).append(
-            AttemptOut.model_validate(a, from_attributes=True)
-        )
+    attempts = _attempts(db, ids)
+    document = db.get(StoredDocument, run.document_id) if run.document_id else None
     approvals = {
         node_run_id: approval_id
         for node_run_id, approval_id in db.execute(
@@ -279,6 +321,7 @@ def get_run(run_id: UUID, db: Db, _: CurrentUser) -> RunDetail:
     return RunDetail(
         **summary.model_dump(),
         input=run.input,
+        document=document_out(document) if document else None,
         rerun_of_id=run.rerun_of_id,
         graph=graph,
         nodes=[
@@ -361,7 +404,8 @@ def rerun(
     old = db.get(Run, run_id)
     if old is None:
         raise not_found("This run")
-    body = RunCreate.model_validate({"input": old.input})
+    values = {} if old.document_id else old.input
+    body = RunCreate(input=values, document_id=old.document_id)
     new_id, created = _start(db, settings, user, old.workflow_id, body, idempotency_key, old.id)
     response.status_code = 201 if created else 200
     return _load(db, new_id)

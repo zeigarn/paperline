@@ -158,6 +158,8 @@ class NodeType:
     outputs: Callable[[Any], Mapping[str, str]]
     timeout_seconds: int = 5
     max_attempts: int = 1
+    # Taken instead of failing the run, if the port is connected.
+    fallback_port: str | None = None
 
     @property
     def is_trigger(self) -> bool:
@@ -222,6 +224,7 @@ NODE_TYPES: dict[str, NodeType] = {
             _extract_outputs,
             timeout_seconds=120,
             max_attempts=3,
+            fallback_port="unresolved",
         ),
         NodeType(
             "ai.classify",
@@ -233,6 +236,7 @@ NODE_TYPES: dict[str, NodeType] = {
             lambda _: {"label": "text", "reason": "text"},
             timeout_seconds=120,
             max_attempts=3,
+            fallback_port="unresolved",
         ),
         NodeType(
             "validate",
@@ -241,7 +245,7 @@ NODE_TYPES: dict[str, NodeType] = {
             "logic",
             Validate,
             lambda _: ("valid", "invalid"),
-            lambda _: {"passed": "boolean", "summary": "text"},
+            lambda _: {"passed": "boolean", "summary": "text", "problems": "list"},
         ),
         NodeType(
             "branch",

@@ -2,6 +2,7 @@
 
 from paperline.persistence.audit import AuditEvent
 from paperline.persistence.base import Base
+from paperline.persistence.documents import AiCall, StoredDocument
 from paperline.persistence.execution import (
     ApprovalRequest,
     NodeAttempt,
@@ -15,6 +16,7 @@ from paperline.persistence.identity import LoginThrottle, User, UserRole, UserSe
 from paperline.persistence.workflows import Workflow, WorkflowVersion
 
 __all__ = [
+    "AiCall",
     "ApprovalRequest",
     "AuditEvent",
     "Base",
@@ -24,6 +26,7 @@ __all__ = [
     "Record",
     "Run",
     "RunEvent",
+    "StoredDocument",
     "User",
     "UserRole",
     "UserSession",

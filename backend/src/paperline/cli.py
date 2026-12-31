@@ -19,6 +19,69 @@ def serve(arguments: argparse.Namespace) -> None:
     )
 
 
+def work(_: argparse.Namespace) -> None:
+    import signal
+    import threading
+
+    from paperline.ai.factory import make_provider
+    from paperline.engine.worker import Worker, WorkerOptions
+    from paperline.logs import configure_logging
+    from paperline.nodes.registry import build_handlers
+    from paperline.persistence.database import make_engine, make_session_factory
+    from paperline.settings import get_settings
+
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    engine = make_engine(settings.database_url.get_secret_value(), pool_size=3)
+    options = WorkerOptions(
+        lease_seconds=settings.lease_seconds,
+        heartbeat_seconds=settings.heartbeat_seconds,
+        poll_seconds=settings.poll_seconds,
+        recovery_seconds=settings.recovery_seconds,
+        timeout_grace_seconds=settings.timeout_grace_seconds,
+    )
+    worker = Worker(
+        make_session_factory(engine),
+        build_handlers(settings, make_provider(settings)),
+        options,
+        storage_dir=settings.storage_dir,
+    )
+    stop = threading.Event()
+    for name in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(name, lambda *_: stop.set())
+    worker.run(stop)
+
+
+def create_user(arguments: argparse.Namespace) -> None:
+    """The first administrator. Everybody else can be added in the application."""
+    import getpass
+
+    from paperline.demo import add_user
+    from paperline.persistence.database import make_engine, make_session_factory
+    from paperline.security.passwords import SHORTEST
+    from paperline.settings import get_settings
+
+    password = getpass.getpass(f"Password (at least {SHORTEST} characters): ")
+    if len(password) < SHORTEST or password != getpass.getpass("Repeat the password: "):
+        raise SystemExit("The passwords are different or too short.")
+    engine = make_engine(get_settings().database_url.get_secret_value())
+    with make_session_factory(engine).begin() as session:
+        add_user(session, arguments.email, arguments.name, password, arguments.role)
+    print(f"Created {arguments.email}.")
+
+
+def seed_demo(arguments: argparse.Namespace) -> None:
+    from pathlib import Path
+
+    from paperline.demo import seed
+    from paperline.persistence.database import make_engine, make_session_factory
+    from paperline.settings import get_settings
+
+    settings = get_settings()
+    engine = make_engine(settings.database_url.get_secret_value())
+    print(seed(make_session_factory(engine), settings, Path(arguments.samples)))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="paperline")
     commands = parser.add_subparsers(required=True, metavar="command")
@@ -28,6 +91,25 @@ def main() -> None:
     command.add_argument("--port", type=int, default=8000)
     command.add_argument("--behind-proxy", action="store_true", help="trust X-Forwarded-For")
     command.set_defaults(run=serve)
+
+    command = commands.add_parser("worker", help="execute workflows")
+    command.set_defaults(run=work)
+
+    command = commands.add_parser("create-user", help="add a user, for example the first one")
+    command.add_argument("--email", required=True)
+    command.add_argument("--name", required=True)
+    command.add_argument(
+        "--role",
+        action="append",
+        required=True,
+        choices=["administrator", "operator", "approver"],
+        help="can be repeated",
+    )
+    command.set_defaults(run=create_user)
+
+    command = commands.add_parser("seed-demo", help="add demo users, workflows and runs")
+    command.add_argument("--samples", default="../samples", help="folder with sample documents")
+    command.set_defaults(run=seed_demo)
 
     arguments = parser.parse_args()
     arguments.run(arguments)

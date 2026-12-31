@@ -39,6 +39,19 @@ class Document:
 
 
 @dataclass(frozen=True)
+class AiCallLog:
+    provider: str
+    model: str
+    prompt_version: str
+    status: str
+    duration_ms: int
+    raw_response: str | None = None
+    problem: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+@dataclass(frozen=True)
 class NodeContext:
     run_id: UUID
     node_run_id: UUID
@@ -49,6 +62,8 @@ class NodeContext:
     timeout_seconds: float
     document: Document | None = None
     started: float = field(default_factory=time.monotonic)
+    # Handlers add an entry for every request to a model, also for the failed ones.
+    ai_calls: list[AiCallLog] = field(default_factory=list)
 
     def remaining(self) -> float:
         """Seconds until the deadline of this attempt. Raises if it has passed."""
@@ -91,8 +106,6 @@ class Completed:
     output: dict[str, JsonValue]
     port: str = "out"
     record: RecordToSave | None = None
-    # Set if the node goes on although something went wrong, for example with `unresolved`.
-    problem: Failure | None = None
 
 
 @dataclass(frozen=True)
@@ -118,3 +131,16 @@ def canonical_json(value: object) -> str:
 
 def hash_payload(payload: str) -> bytes:
     return hashlib.sha256(payload.encode()).digest()
+
+
+def storable(value: JsonValue) -> JsonValue:
+    """Removes characters that PostgreSQL cannot store, such as NUL. PDF files can contain them."""
+    match value:
+        case str():
+            return value.replace("\x00", "").encode("utf-8", "replace").decode("utf-8")
+        case list():
+            return [storable(item) for item in value]
+        case dict():
+            return {str(storable(key)): storable(item) for key, item in value.items()}
+        case _:
+            return value

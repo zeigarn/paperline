@@ -10,15 +10,18 @@ from sqlalchemy.orm import aliased
 
 from paperline.api.deps import Db, allow
 from paperline.api.errors import not_found
+from paperline.api.routes.documents import DocumentOut, document_out
 from paperline.api.routes.runs import WorkflowRef, refused
 from paperline.api.schemas import Body, Cursor, Limit, LongText, Page, PersonOut, page
 from paperline.domain.graph import Graph
+from paperline.domain.planner import NodeStatus
 from paperline.engine.runs import Refused, decide_approval
 from paperline.persistence.audit import audit
 from paperline.persistence.models import (
     ApprovalRequest,
     NodeRun,
     Run,
+    StoredDocument,
     User,
     Workflow,
     WorkflowVersion,
@@ -53,6 +56,9 @@ class ApprovalDetail(ApprovalOut):
     comment: str
     fields: list[ShownValue]
     payload_hash: str
+    document: DocumentOut | None
+    # The text that the workflow read, as an accessible alternative to the original file.
+    document_text: str | None
 
 
 class Decision(Body):
@@ -127,13 +133,23 @@ def _detail(db: Db, approval_id: UUID, user: User) -> ApprovalDetail:
     row = db.execute(_query().where(ApprovalRequest.id == approval_id)).one_or_none()
     if row is None:
         raise not_found("This request")
-    approval = row[0]
+    approval, run = row[0], row[2]
+    document = db.get(StoredDocument, run.document_id) if run.document_id else None
+    read = db.scalar(
+        select(NodeRun.output).where(
+            NodeRun.run_id == run.id,
+            NodeRun.node_type == "document.read",
+            NodeRun.status == NodeStatus.SUCCEEDED,
+        )
+    )
     return ApprovalDetail(
         **_out(row, user).model_dump(),
         instructions=approval.instructions,
         comment=approval.comment,
         fields=json.loads(approval.payload)["fields"],
         payload_hash=approval.payload_hash.hex(),
+        document=document_out(document) if document else None,
+        document_text=str(read["text"]) if read else None,
     )
 
 

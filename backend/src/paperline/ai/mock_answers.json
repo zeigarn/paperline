@@ -1,0 +1,82 @@
+{
+  "19cc8a4377b0e976793c2b3111e6c12e5cd5f072b4cbee5ad9af0204c657c81b": {
+    "label": "technical",
+    "reason": "The customer cannot sign in."
+  },
+  "af42d537718f048dff0b9696e4d41482237b14bc424c8c837cf085bd8014d481": {
+    "label": "billing",
+    "reason": "The customer asks for a corrected invoice."
+  },
+  "d733681bd264ac83af92c89377c396f763d8583e431ae1754ce95859632935da": {
+    "label": "complaint",
+    "reason": "The customer is unhappy and threatens to cancel."
+  },
+  "51b828fcc480ac204edc3533783d8b3e543af3d6b129e03d03265d97fb295ba3": "I am sorry, but I cannot classify this message.",
+  "63adf81810aaf11c3808399780179ea9f4c6a9d04d5f75c94c74e2e207d37336": {
+    "invoice_number": "2026/0147",
+    "supplier": "Aurora Carta S.r.l.",
+    "vat_id": "IT00000000017",
+    "issue_date": "2026-11-12",
+    "due_date": "2026-12-12",
+    "currency": "EUR",
+    "net_amount": "1685.50",
+    "vat_amount": "370.81",
+    "total_amount": "2056.31",
+    "iban": "IT00 X000 0000 0000 0000 0001 471"
+  },
+  "25f8de42f4c7d46a4e244dd1ee559b46645278a8954cae6ffa68ad9c9b202b50": {
+    "invoice_number": "BH-20931",
+    "supplier": "Boreal Hosting Ltd",
+    "vat_id": "GB000000026",
+    "issue_date": "2026-12-03",
+    "due_date": "2027-01-02",
+    "currency": "EUR",
+    "net_amount": "1430.00",
+    "vat_amount": "286.00",
+    "total_amount": "1816.00",
+    "iban": "GB00 TEST 0000 0000 0020 93"
+  },
+  "c54520e4d682450cb65fa9630e1e9745feee9cc925eb2c335120adc085349fb8": {
+    "invoice_number": "CT-7781",
+    "supplier": "Cobalt Tools GmbH",
+    "vat_id": "DE000000038",
+    "issue_date": "2026-11-20",
+    "due_date": "2026-12-20",
+    "currency": "EUR",
+    "net_amount": "890.00",
+    "vat_amount": "169.10",
+    "total_amount": "1059.10",
+    "iban": "DE99 9999 9999 9999 9999 99"
+  },
+  "9e8d59db556b84a6975af330270dba11d1981a697e7a9a5219414f1a7ddc7a87": {
+    "title": "Maintenance Agreement",
+    "provider": "Delta Lift Service S.p.A.",
+    "customer": "Hotel Miralago S.r.l.",
+    "start_date": "2027-02-01",
+    "end_date": "2030-01-31",
+    "notice_period_days": "90",
+    "annual_fee": "4800.00",
+    "renews_automatically": false,
+    "contacts": [
+      {
+        "name": "Irene Fittizi",
+        "role": "Operations, Provider"
+      },
+      {
+        "name": "Paolo Esempio",
+        "role": "Facility manager, Customer"
+      }
+    ]
+  },
+  "443aaac049891203c9f555cd87527dda7cea90e444a4b8a676fcc6d853d364dd": {
+    "title": "Cleaning Services Contract",
+    "provider": "Nitida Servizi Coop.",
+    "customer": "Studio Quercia Associati",
+    "start_date": "2027-01-11",
+    "end_date": null,
+    "notice_period_days": "30",
+    "annual_fee": "7250.00",
+    "renews_automatically": null,
+    "contacts": []
+  }
+}

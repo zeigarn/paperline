@@ -25,6 +25,8 @@ def _read(field: InputField, value: object) -> tuple[JsonValue, str | None]:
                 return None, "This must be text."
             if len(value) > LONGEST_TEXT:
                 return None, f"This text is longer than {LONGEST_TEXT} characters."
+            if "\x00" in value:
+                return None, "This text contains a character that cannot be stored."
             return value, None
         case "decimal":
             number = parse_decimal(value)
