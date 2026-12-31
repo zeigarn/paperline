@@ -32,6 +32,8 @@ the database are the same as in 1.0.0.
 - What a receiver cannot recognise: a run that is started again sends a new message
 - The complete results of the model measurement
 - The default time limit of AI steps can be too short for larger models without a graphics card
+- Two known problems: nobody is warned about a document that is uploaded twice, and PDF files cannot
+  be read on macOS without Docker
 
 ## [1.0.0] - 2026-12-31
 
