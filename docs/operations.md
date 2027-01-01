@@ -161,6 +161,11 @@ docker compose up --detach
 The `migrate` container changes the database before the API and the workers start. Make a backup
 first.
 
+### From 1.0.1 to 1.1.0
+
+Nothing to do. The interface follows the language of the browser, so a browser in Turkish shows it in Turkish.
+Everybody can change that on the page for signing in and in the settings.
+
 ### From 1.0.0 to 1.0.1
 
 - **Look at every workflow with a webhook.** The rules for approvals are stricter. A version that breaks one

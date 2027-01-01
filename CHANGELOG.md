@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com), the versions 
 
 ## [Unreleased]
 
+## [1.1.0] - 2027-01-01
+
+The interface in Turkish. Nothing changes in the workflows, the API or the database.
+
 ### Added
 
 - The interface in Turkish. The browser decides the language, and everybody can change it on the page
@@ -90,6 +94,7 @@ The first release.
 - Docker Compose installation with demo data, backup and restore scripts
 - Tools that measure throughput and models
 
-[Unreleased]: https://github.com/zeigarn/paperline/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/zeigarn/paperline/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/zeigarn/paperline/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/zeigarn/paperline/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/zeigarn/paperline/releases/tag/v1.0.0
